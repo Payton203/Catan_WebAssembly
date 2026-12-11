@@ -232,6 +232,13 @@
             Jugador_.ListaJugadores[i].Nombre = Parametros_Iniciales_.Nombre_Jugadores[i];
         }
 
+        Random random = new Random(Parametros_Iniciales_.Seed);
+        BoardState.GenerarTablero(Parametros_Iniciales_.Seed, Parametros_Iniciales_.Asignacion_Numeros);
+
+        Parametros_Iniciales_.Celdas = BoardState.Celdas
+        .Select(c => new CeldaSerial(c.Id, c.Recurso, c.Label))
+        .ToList();
+
         if (Serial.IsConnected && !BoardState.EjemploActivo)
             await Serial.SendJsonAsync(Parametros_Iniciales_);
         Nav.NavigateTo(RutaPartida);

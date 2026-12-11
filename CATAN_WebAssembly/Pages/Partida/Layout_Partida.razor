@@ -181,25 +181,29 @@
 
     private List<HexCell> _celdas = new List<HexCell>();
 
-    private List<HexCell> CrearCeldas()
-    {
-        List<HexCell> resultado = new List<HexCell>();
+    // private List<HexCell> CrearCeldas()
+    // {
+    //     List<HexCell> resultado = new List<HexCell>();
 
-        for (int i = 1; i <= 19; i++)
-        {
-            HexCell celda = new HexCell();
-            celda.Id = i;
-            celda.Label = i;
-            if (celdas_externas.Contains(celda.Id)) celda.Externa = true;
-            resultado.Add(celda);
-        }
+    //     for (int i = 1; i <= 19; i++)
+    //     {
+    //         HexCell celda = new HexCell();
+    //         celda.Id = i;
+    //         celda.Label = i;
+    //         if (BoardState.celdas_externas.Contains(celda.Id)) celda.Externa = true;
+    //         resultado.Add(celda);
+    //     }
 
-        return resultado;
-    }
+    //     return resultado;
+    // }
 
     private List<HexPort> _ports = new();
-    private void HandlePortsReady(List<HexPort> ports) => _ports = ports;
-
+    private void HandlePortsReady(List<HexPort> ports)
+    {
+        _ports = ports;
+        BoardState.Ports = ports;
+        StateHasChanged();
+    }
     // ─── Se ingresan los datos de los vertices y de los hexagonos ─────────────────────────────────────────────────
 
     private List<HexVertex> _vertices = new();
@@ -216,10 +220,15 @@
             //tupla contiene la info de ambas listas
             AsignarIdsVertices();
             AsignarIdsEdges();
+
+            // IMPORTANTE: Sincronizar con el Singleton BoardState que lee PartidaService
+            BoardState.Vertices = _vertices;
+            BoardState.Edges = _edges;
+            if (_ports.Count > 0)
+                BoardState.Ports = _ports;
+            BoardState.Inicializado = true;
+
             Console.WriteLine($"Vertices asignados: {_vertices.Count}, primero: {_vertices[0].Id}, último: {_vertices[^1].Id}");
-            Random random = new Random(Parametros_Iniciales_.Seed);
-            Asignar_Recursos_A_Casillas(random);
-            Asignar_Cell_Labels(random);
             foreach (var celda in _celdas)
                 celda.Has_Thief = celda.Recurso == Resource_Cell.Desert;
             flag_asignacion = true;
@@ -244,6 +253,7 @@
             }
         }
         Console.WriteLine($"HandleGeometryReady llamado - vertices: {tupla.Vertices.Count}");
+        StateHasChanged();
     }
 
     private void AsignarIdsVertices()
@@ -304,10 +314,10 @@
         Config.OnChange += HandleChange;
         Jugador_.ListaJugadores.RemoveAll(j => string.IsNullOrWhiteSpace(j.Nombre));
         //se suscribe, para que cada vez que algún valor cambie, invoque el metodo HandleChange
-        if (!BoardState.Inicializado)
+        // Si nadie generó el tablero todavía (ej. entrada directa sin pasar por Lobby ni Replay), se crea acá
+        if (BoardState.Celdas.Count != 19)
         {
-            _celdas = CrearCeldas(); // crea celdas
-            BoardState.Celdas = _celdas;
+            BoardState.GenerarTablero(Parametros_Iniciales_.Seed, Parametros_Iniciales_.Asignacion_Numeros);
         }
         else
         {
@@ -339,6 +349,8 @@
 
         Parametros_Iniciales_.Seed = 543456789;
         Parametros_Iniciales_.Asignacion_Numeros = Asignacion_Numeros_Catan.Modo_Clasico;
+        BoardState.GenerarTablero(Parametros_Iniciales_.Seed, Parametros_Iniciales_.Asignacion_Numeros);
+
         BoardState.Inicializado = false;
         BoardState.Partida_Cargada = false;
         BoardState.CargarEjemploPendiente = true;

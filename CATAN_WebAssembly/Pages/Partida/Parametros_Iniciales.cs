@@ -1,6 +1,17 @@
-﻿namespace CATAN_WebAssembly.Pages.Partida
+﻿// En Parametros_Iniciales.cs
+using CATAN_WebAssembly.Pages.Partida.Panel_Tablero;
+using System.Text.Json.Serialization;
+
+namespace CATAN_WebAssembly.Pages.Partida
 {
     public enum Asignacion_Numeros_Catan { Modo_Clasico, Modo_Random, Modo_Insano }
+
+    public record CeldaSerial(
+        int Id,
+        [property: JsonConverter(typeof(JsonStringEnumConverter))] Resource_Cell Recurso,
+        int? Numero
+    );
+
     public class Parametros_Iniciales
     {
         public const int CantidadJugadores = 4;
@@ -9,10 +20,6 @@
 
         private List<string> _nombreJugadores = Enumerable.Repeat("", CantidadJugadores).ToList();
 
-        /// <summary>
-        /// Siempre tiene exactamente CantidadJugadores elementos:
-        /// si llegan menos se completan con "", si llegan más se descartan.
-        /// </summary>
         public List<string> Nombre_Jugadores
         {
             get => _nombreJugadores;
@@ -20,5 +27,8 @@
                 .Select(i => value is not null && i < value.Count ? (value[i] ?? "") : "")
                 .ToList();
         }
+
+        // Lista lista para serializar hacia el Arduino
+        public List<CeldaSerial> Celdas { get; set; } = new();
     }
 }
