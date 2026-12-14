@@ -1,0 +1,42 @@
+# Arduino del tablero
+
+Dos programas de PlatformIO:
+
+| Carpeta | Placa | Qué hace |
+|---|---|---|
+| `Tablero_Mega` | Arduino Mega 2560 | Recibe la partida de la página por USB (una línea de JSON por mensaje) y la muestra en las tiras de LEDs, los 19 números (MAX7219) y la pantalla 240x128. Es el **maestro** del I2C. |
+| `Pantalla_UNO` | Arduino UNO | Maneja la pantalla 240x128 (T6963). Es **esclavo** I2C en la dirección `0x08`: recibe `[renglón 0..7][texto]` y lo dibuja. |
+
+El cableado completo está en `mapa_conexiones.png`.
+
+## Conexiones del Mega
+
+| Pin | Conexión |
+|---|---|
+| 13 | DI de la tira de casillas (207 LEDs, GRB) |
+| 12 | DI de la tira de caminos (72 LEDs, RGB) |
+| 8 / 9 / 10 | DIN / CLK / CS de la cadena de 5 MAX7219 |
+| 20 (SDA) / 21 (SCL) | A4 / A5 del UNO de la pantalla, más GND común |
+| USB | La PC con la página (115200 baudios) |
+
+Los MAX7219 estaban antes en los pines 20, 21 y 22. Se movieron a 8, 9 y 10 porque el 20 y el 21 son el I2C del Mega.
+
+## Pantalla (8 renglones)
+
+0. `CATAN   Turno N`
+1. a 4. Los jugadores, con `>` adelante del que hizo el último evento.
+5. El último evento (por ejemplo `Affre: construye camino`).
+6. `Dados: 3+5=8   Ladron: 12` (el ladrón con el Id de celda de la página).
+7. El comentario del evento, sin tildes (la fuente del UNO es ASCII) y recortado a 31 letras.
+
+El Mega actualiza la pantalla **antes** de contestar `OK`: así la página no manda el siguiente mensaje mientras se usa el I2C y no se pierden datos del USB. Si el UNO no contesta, los renglones se reintentan solos cada 1 s y, cuando vuelve, se reenvían todos.
+
+## Mensajes que entiende el Mega
+
+Están detallados en `Tablero_Mega/include/receptor.h`. En resumen:
+
+- `Parametros_Iniciales` del Lobby: los nombres y las 19 `Celdas` (`{"Id","Recurso","Numero"}`), con las que arma el tablero.
+- `Tablero`, `Reiniciar` y `Generar`.
+- Los eventos del historial (`HistorialEvento`).
+
+A cada mensaje contesta `OK` o `ERROR <motivo>`. Al arrancar arma un tablero al azar y manda `LISTO`.
