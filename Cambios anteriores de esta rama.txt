@@ -1,0 +1,113 @@
+CAMBIOS ANTERIORES DE LA RAMA desarrollo_claude
+================================================
+
+La rama sale del commit 08be12a de desarrollo_post_feria (11/12/2026: la pagina
+manda las 19 casillas al Arduino en Parametros_Iniciales).
+Los commits estan del mas nuevo al mas viejo. Las horas son de Argentina.
+El ultimo commit (afd475b, intercambiar casillas) esta explicado en README.md.
+Todos los cambios sobre archivos que ya existian estan marcados en el codigo con
+"// CAMBIO (tablero)".
+
+
+427a74b - 15/12/2026 14:46
+Titilan las casillas del numero de los dados hasta la ultima produccion
+------------------------------------------------------------------------
+Arduino (Tablero_Mega):
+- Con Tirada_Dados (menos el 7) titilan los LEDs de las casillas con ese numero,
+  salvo la del ladron, que no produce. Siguen titilando con Produccion_Recursos y
+  paran con el mensaje nuevo {"Tipo":"Fin_Produccion"}, con cualquier otro evento
+  o con un tablero nuevo.
+- El repintado de la tira (~6 ms sin interrupciones) solo se hace si no llego nada
+  por el USB en los ultimos 100 ms.
+- Si se perdio el principio de un mensaje, contesta "ERROR JSON invalido" (antes
+  podia buscar una llave en el medio del mensaje).
+Pagina:
+- ArduinoReceptor manda Fin_Produccion despues de la ultima Produccion_Recursos
+  de una tirada (tambien al saltar o volver en el historial).
+- ArduinoSerialService.SendJsonAsync reenvia una vez el mensaje si el Arduino
+  contesta "JSON invalido" o no contesta. La espera paso de 2 a 3 segundos (el
+  festejo de Victoria tarda casi 2).
+Archivos: Arduino/README.md, Tablero_Mega/include/leds.h, include/receptor.h,
+src/leds.cpp, src/receptor.cpp, Services/ArduinoReceptor.cs,
+Services/ArduinoSerialService.cs
+
+
+c0f55da - 15/12/2026 14:25
+Caminos: el anillo de alrededor del centro (66-71) arranca un lugar antes
+------------------------------------------------------------------------
+- Probado con el programa prueba_orden: donde el dibujo decia 71 se prendia el
+  66, donde decia 66 el 67, ..., donde decia 70 el 71.
+- Se corrigio la tabla LED_DE_ARISTA (leds.h) y el dibujo mapa_conexiones.png.
+
+
+1c31ea3 - 15/12/2026 14:22
+Caminos: el anillo del medio (42-59) arranca un lugar antes
+------------------------------------------------------------------------
+- Probado con prueba_orden: donde el dibujo decia 59 se prendia el 42, donde
+  decia 42 el 43, ..., donde decia 58 el 59. Del 60 en adelante estaba bien.
+- Se corrigio LED_DE_ARISTA (los 18 caminos del anillo del medio) y el dibujo.
+
+
+032b16b - 15/12/2026 12:57
+Pantalla 240x128: cartel REPLAY (paso 6)
+------------------------------------------------------------------------
+Arduino:
+- Pantalla_UNO pasa a ser el esclavo del paso 6: cartel "REPLAY" en letra grande
+  y centrado (solo usa el renglon 0). El del paso 5 (8 renglones con los datos de
+  la partida) queda en Pantalla_UNO_renglones.
+- Tablero_Mega: PANTALLA_LCD_PASO en pantalla_lcd.h (6 por defecto, 5 para los
+  renglones). Mensaje nuevo {"Tipo":"Modo","Replay":true/false}; Tablero y
+  Parametros_Iniciales tambien pueden traer "Replay". En el monitor serie, "r"
+  prende y apaga el cartel. El renglon 0 se reenvia cada 1 s si el UNO venia
+  contestando y no llega nada por el USB.
+Pagina:
+- ArduinoSerialService.EnviarModoAsync; el mensaje Tablero lleva "Replay".
+- Lobby: al iniciar la partida avisa el modo; al desconectar apaga el cartel.
+
+
+281aeea - 15/12/2026 12:39
+Conexion con la pagina: LISTO perdido y pantallas sin configurar
+------------------------------------------------------------------------
+Pagina:
+- serialInterop.js: al conectar reinicia el Arduino bajando y subiendo DTR (como
+  el monitor serie), asi siempre arranca de cero y manda LISTO.
+- ArduinoSerialService: saca los bytes de basura del reinicio antes de buscar
+  LISTO, OK o ERROR.
+Arduino:
+- Descarta los bytes que no son texto, y borra una linea a medias que pasa 500 ms
+  sin bytes nuevos (antes un byte suelto del reinicio frenaba el refresco de los
+  MAX7219).
+- Al recibir un tablero (Tablero, Parametros, Reiniciar, Generar) reconfigura los
+  MAX7219 en el momento.
+- Linea vacia antes de LISTO, para que no quede pegado a la basura.
+- La pantalla ya no se reintenta desde el loop: se reintenta con el siguiente
+  mensaje de la pagina (un I2C trabado podia hacer perder datos del USB).
+
+
+3e67c22 - 15/12/2026 11:01
+Pagina: el tablero fisico sigue los saltos del historial
+------------------------------------------------------------------------
+- HistorialService.IrAlEvento (saltar a un evento, siguiente turno, cargar el
+  ejemplo) avisa OnHistorialReconstruido, igual que Anterior_Evento. Antes el
+  tablero del Arduino no se enteraba de esos saltos.
+- ArduinoSerialService: EnSecuenciaAsync, para que una reconstruccion (muchos
+  mensajes) no se mezcle con los eventos del Replay, y un numero de
+  reconstruccion para cortar una vieja si se pide otra mas nueva.
+- ArduinoReceptor usa las dos cosas.
+
+
+5a63602 - 14/12/2026 14:43
+Arduino: tablero (Mega) y pantalla 240x128 por I2C (UNO)
+------------------------------------------------------------------------
+- Carpeta nueva Arduino/ con los proyectos de PlatformIO:
+  - Tablero_Mega: recibe la partida de la pagina por USB (una linea JSON por
+    mensaje, contesta OK/ERROR, LISTO al arrancar) y la muestra en las tiras de
+    LEDs, los 19 numeros (5 MAX7219) y la pantalla 240x128.
+  - Pantalla_UNO: el esclavo I2C (direccion 0x08) que dibuja la pantalla.
+- Adaptado al commit 08be12a: Parametros_Iniciales trae las 19 Celdas (Id,
+  Recurso, Numero) y con eso se arma el tablero; la linea maxima paso a 1024.
+- MAX7219 movidos de los pines 20/21/22 a 8/9/10 (20 y 21 son el I2C del Mega).
+- Los MAX7219 se reconfiguran a los 2 s y cada 5 s (por si se prenden tarde).
+- Casillas: 207 LEDs (los grupos 7 y 12 tienen 10). Caminos: una tira RGB de 72.
+- Al arrancar arma un tablero al azar; "g" en el monitor serie arma otro.
+- mapa_conexiones.png con todo el cableado y README con las conexiones.
