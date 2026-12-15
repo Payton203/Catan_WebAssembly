@@ -120,6 +120,9 @@ const uint8_t LED_DE_ARISTA[NUM_ARISTAS] PROGMEM = {
 
 void inicializarLeds();            // llamar una vez en setup(): arranca las dos tiras apagadas
 void mostrarTablero();             // pinta los LEDs de las 19 casillas segun su recurso
+// Igual, pero deja APAGADAS las casillas con ese numero (menos la del ladron, que no produce).
+// numero = 0: ninguna. Se usa para que titilen las casillas del numero que salio en los dados.
+void mostrarTableroSin(uint8_t numero);
 void mostrarPuente(uint8_t arista);// enciende (o apaga, si esta libre) el LED de ese puente
 void mostrarPuentes();             // repinta todos los puentes segun aristas[]
 

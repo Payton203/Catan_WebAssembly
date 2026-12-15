@@ -32,6 +32,11 @@
 //     "Tablero" y Parametros_Iniciales tambien pueden traer "Replay":true/false.
 //     Desde el monitor serie, escribir solo  r  lo prende/apaga.
 //
+// 2c) Fin_Produccion:   {"Tipo":"Fin_Produccion"}   -> OK
+//     Con "Tirada_Dados" empiezan a titilar las casillas del numero que salio (menos la del
+//     ladron). Siguen titilando con los "Produccion_Recursos" y paran con este mensaje (la
+//     pagina lo manda despues de la ultima produccion) o con cualquier otro evento o tablero.
+//
 // 2b) Generar (tablero al azar armado por el Arduino, sin la pagina):
 //    {"Tipo":"Generar"}     o, desde el monitor serie, escribir solo:  generar   (o  g)
 //    Mezcla los recursos, pone las fichas en espiral y el ladron en el desierto.
@@ -80,6 +85,8 @@
 #define REFRESCO_PANTALLAS_MS 5000   // cada cuanto se reconfiguran los MAX7219 y se reescriben los numeros
 #define PRIMER_REFRESCO_MS    2000   // el primero, a los 2 s de arrancar
 #define LINEA_ABANDONADA_MS   500    // linea sin terminar y sin bytes nuevos: se descarta
+#define PARPADEO_DADOS_MS     400    // las casillas del numero de los dados titilan con este periodo
+#define SILENCIO_USB_MS       100    // sin titilar hasta 100 ms despues del ultimo byte del USB
 
 void inicializarReceptor();   // en setup(), despues de inicializar LEDs y pantallas
 void actualizarReceptor();    // en loop(): lee el USB y hace titilar el ladron

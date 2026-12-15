@@ -15,6 +15,17 @@ namespace CATAN_WebAssembly.Services
         public ArduinoReceptor(ArduinoSerialService serial, PartidaService partida, HistorialService historial,
                                CatanBoardState tablero, Jugador_Class jugadores)   // CAMBIO (tablero)
         {
+            // CAMBIO (tablero): el ultimo evento mostrado es la ULTIMA produccion de recursos de una
+            // tirada (el que sigue en el historial ya no es Produccion_Recursos, o no hay mas):
+            // ahi el tablero deja de hacer titilar las casillas del numero que salio.
+            bool TerminaProduccion(List<HistorialEvento> mostrados)
+            {
+                if (mostrados.Count == 0 || mostrados[^1].Tipo != TipoEvento.Produccion_Recursos) return false;
+                int siguiente = mostrados.Count;
+                return siguiente >= historial.Historial.Count
+                       || historial.Historial[siguiente].Tipo != TipoEvento.Produccion_Recursos;
+            }
+
             serial.OnMessageReceived += json =>
             {
                 HistorialEvento? evento;
@@ -30,6 +41,7 @@ namespace CATAN_WebAssembly.Services
                 // CAMBIO (tablero): al mostrar el primer evento del Replay (o si el Arduino
                 // todavia no lo tiene), primero se le manda el tablero
                 bool esPrimero = historial.Historial_Mostrar.Count == 1;
+                bool finProduccion = TerminaProduccion(historial.Historial_Mostrar);
                 try
                 {
                     await serial.EnSecuenciaAsync(async () =>
@@ -37,6 +49,7 @@ namespace CATAN_WebAssembly.Services
                         if (!serial.TableroEnviado || esPrimero)
                             await serial.EnviarTableroAsync(tablero, jugadores);
                         await serial.SendJsonAsync(e);
+                        if (finProduccion) await serial.EnviarFinProduccionAsync();
                     });
                 }
                 catch (Exception) { /* puerto caído: la pantalla sigue sin el Arduino */ }
@@ -48,6 +61,7 @@ namespace CATAN_WebAssembly.Services
             {
                 if (!serial.IsConnected) return;
                 var aplicados = eventos.Where(ev => ev.aplicado).ToList();
+                bool finProduccion = TerminaProduccion(eventos);
                 int generacion = serial.NuevaReconstruccion();
                 try
                 {
@@ -56,6 +70,7 @@ namespace CATAN_WebAssembly.Services
                         if (!serial.EsVigente(generacion)) return;   // ya se pidio otra mas nueva
                         if (!serial.TableroEnviado) await serial.EnviarTableroAsync(tablero, jugadores);
                         await serial.ReconstruirTableroAsync(aplicados, generacion);
+                        if (finProduccion && serial.EsVigente(generacion)) await serial.EnviarFinProduccionAsync();
                     });
                 }
                 catch (Exception) { /* puerto caído */ }

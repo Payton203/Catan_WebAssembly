@@ -104,11 +104,14 @@ void inicializarLeds() {
     mostrarCaminos();
 }
 
-void mostrarTablero() {
+void mostrarTablero() { mostrarTableroSin(0); }
+
+void mostrarTableroSin(uint8_t numero) {
     pixels.clear();
     for (uint8_t c = 0; c < NUM_CASILLAS; c++) {
         uint32_t color = colorDeRecurso(casillas[c].recurso);
         if (c == casillaLadron) color = atenuar(color);
+        else if (numero != 0 && casillas[c].numero == numero) color = 0;   // apagada (titila)
         uint8_t grupo = pgm_read_byte(&GRUPO_DE_CASILLA[c]);              // segun el cableado
         pixels.fill(color, inicioGrupo[grupo], pgm_read_byte(&LEDS_DEL_GRUPO[grupo]));
     }

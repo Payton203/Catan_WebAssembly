@@ -33,7 +33,7 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     private readonly SemaphoreSlim _envio = new(1, 1);
     private TaskCompletionSource<string>? _respuesta;
     private TaskCompletionSource<bool>? _listo;
-    private const int EsperaRespuestaMs = 2000;
+    private const int EsperaRespuestaMs = 3000;     // CAMBIO (tablero): el festejo de Victoria tarda ~2 s
     private const int EsperaListoMs = 5000;
 
     // CAMBIO (tablero): las reconstrucciones (ir para atras o saltar a un evento) mandan
@@ -94,10 +94,21 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
         await _envio.WaitAsync();                  // de a un mensaje por vez, en orden
         try
         {
-            _respuesta = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            await module.InvokeVoidAsync("sendJson", json);
-            var primero = await Task.WhenAny(_respuesta.Task, Task.Delay(EsperaRespuestaMs));
-            string r = primero == _respuesta.Task ? _respuesta.Task.Result : "ERROR sin respuesta del tablero";
+            // CAMBIO (tablero): mientras titilan las casillas, el Arduino repinta los LEDs y por
+            // unos milisegundos no escucha el USB. Si un mensaje llega justo ahi se pierde su
+            // principio (contesta "JSON invalido") o entero (no contesta): se manda una vez mas.
+            string r = "";
+            for (int intento = 1; intento <= 2; intento++)
+            {
+                _respuesta = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                await module.InvokeVoidAsync("sendJson", json);
+                var primero = await Task.WhenAny(_respuesta.Task, Task.Delay(EsperaRespuestaMs));
+                r = primero == _respuesta.Task ? _respuesta.Task.Result : "ERROR sin respuesta del tablero";
+                bool sePerdio = r.StartsWith("ERROR sin respuesta") || r.StartsWith("ERROR JSON invalido")
+                                || r.StartsWith("ERROR linea demasiado larga");
+                if (!sePerdio) break;
+                if (intento == 1) Console.WriteLine($"Tablero: {r}, se reenvia  <-  {json}");
+            }
             if (r.StartsWith("ERROR")) Console.WriteLine($"Tablero: {r}  <-  {json}");
             return r;
         }
@@ -139,6 +150,10 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     /// <summary>CAMBIO (tablero): avisa si la pagina esta en modo Replay (el tablero muestra
     /// el cartel "REPLAY" en la pantalla 240x128).</summary>
     public Task<string> EnviarModoAsync(bool replay) => SendJsonAsync(new { Tipo = "Modo", Replay = replay });
+
+    /// <summary>CAMBIO (tablero): termino el reparto de recursos de la ultima tirada (las casillas
+    /// del numero que salio dejan de titilar).</summary>
+    public Task<string> EnviarFinProduccionAsync() => SendJsonAsync(new { Tipo = "Fin_Produccion" });
 
     /// <summary>Apaga los caminos y devuelve el ladron a su casilla inicial (el tablero queda).</summary>
     public Task<string> ReiniciarTableroAsync() => SendJsonAsync(new { Tipo = "Reiniciar" });

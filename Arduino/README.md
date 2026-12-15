@@ -41,7 +41,9 @@ El Mega actualiza la pantalla **antes** de contestar `OK`: así la página no ma
 Están detallados en `Tablero_Mega/include/receptor.h`. En resumen:
 
 - `Parametros_Iniciales` del Lobby: los nombres y las 19 `Celdas` (`{"Id","Recurso","Numero"}`), con las que arma el tablero.
-- `Tablero`, `Reiniciar`, `Generar` y `Modo`.
+- `Tablero`, `Reiniciar`, `Generar`, `Modo` y `Fin_Produccion`.
 - Los eventos del historial (`HistorialEvento`).
 
-A cada mensaje contesta `OK` o `ERROR <motivo>`. Al arrancar arma un tablero al azar y manda `LISTO`.
+Con `Tirada_Dados` titilan los LEDs de las casillas del número que salió (menos la del ladrón, que no produce). Siguen titilando mientras llegan los `Produccion_Recursos` y paran con `Fin_Produccion`, que la página manda después de la última producción, o con cualquier otro evento.
+
+A cada mensaje contesta `OK` o `ERROR <motivo>`. Mientras titilan las casillas, el Mega repinta la tira cada 0,4 s y en ese momento (unos 6 ms) no escucha el USB. Si un mensaje se pierde por eso, el Mega contesta `ERROR JSON invalido` o no contesta, y la página lo manda una vez más. Al arrancar arma un tablero al azar y manda `LISTO`.

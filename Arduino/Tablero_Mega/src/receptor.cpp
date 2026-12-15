@@ -34,6 +34,18 @@ static unsigned long ultimoRefresco = 0;
 // el Mega se quedaria esperando su '\n' y no haria el refresco de las pantallas.
 static unsigned long ultimoByte = 0;
 
+// Casillas que titilan con la tirada de dados (0 = ninguna)
+static uint8_t       dadosTitilando = 0;
+static bool          dadosApagadas = false;
+static unsigned long ultimoCambioDados = 0;
+
+// Para de titilar y deja las casillas normales
+static void pararTitileo() {
+    if (!dadosTitilando) return;
+    dadosTitilando = 0;
+    mostrarTablero();
+}
+
 // ---------------------------------------------------------------------------
 // Campo del mensaje: "Tipo" o "tipo" (por si la pagina serializa en camelCase)
 // ---------------------------------------------------------------------------
@@ -95,7 +107,7 @@ enum CodigoMensaje : int8_t {
     EV_COMERCIO_BANCA, EV_COMERCIO_JUGADORES, EV_MOVER_LADRON, EV_ROBAR, EV_DESCARTE,
     EV_COMPRAR_CARTA, EV_JUGAR_CARTA, EV_GRAN_RUTA, EV_EJERCITO, EV_VICTORIA,
     NUM_EVENTOS,
-    MSG_TABLERO = 100, MSG_REINICIAR, MSG_GENERAR, MSG_MODO, MSG_DESCONOCIDO = -1
+    MSG_TABLERO = 100, MSG_REINICIAR, MSG_GENERAR, MSG_MODO, MSG_FIN_PRODUCCION, MSG_DESCONOCIDO = -1
 };
 
 static const char N00[] PROGMEM = "Construccion_Estructura";
@@ -127,6 +139,7 @@ static int8_t codigoDeTipo(JsonVariantConst tipo) {
     if (strcmp_P(s, PSTR("Tablero")) == 0)   return MSG_TABLERO;
     if (strcmp_P(s, PSTR("Reiniciar")) == 0) return MSG_REINICIAR;
     if (strcmp_P(s, PSTR("Modo")) == 0)      return MSG_MODO;
+    if (strcmp_P(s, PSTR("Fin_Produccion")) == 0) return MSG_FIN_PRODUCCION;
     if (strcmp_P(s, PSTR("Generar")) == 0)   return MSG_GENERAR;
     for (uint8_t i = 0; i < NUM_EVENTOS; i++)
         if (strcmp_P(s, (const char *)pgm_read_ptr(&NOMBRES_EVENTO[i])) == 0) return (int8_t)i;
@@ -358,6 +371,7 @@ static void redibujarTodo() {
 // ---------------------------------------------------------------------------
 static bool recibirTablero(JsonObjectConst msg) {
     lcdBorrarEstado();
+    dadosTitilando = 0;
     leerReplay(msg);
     JsonArrayConst tipos = CAMPO(msg, "Casillas");
     JsonArrayConst numeros = CAMPO(msg, "Numeros");
@@ -409,6 +423,7 @@ static bool recibirTablero(JsonObjectConst msg) {
 // desierto. Los caminos quedan apagados. No contesta nada por el USB.
 void generarTableroAlAzar() {
     lcdBorrarEstado();
+    dadosTitilando = 0;
     apagarCaminos();
     generarTablero();                 // mapa.cpp: llena casillas[] y pone el ladron en el desierto
     ladronInicial = casillaLadron;
@@ -423,6 +438,7 @@ static bool generar() {
 
 static bool reiniciar() {
     lcdBorrarEstado();
+    dadosTitilando = 0;
     apagarCaminos();
     casillaLadron = ladronInicial;
     mostrarDado(0);
@@ -457,6 +473,14 @@ static bool mostrarTirada(JsonObjectConst msg) {
     int n = v.is<int>() ? v.as<int>() : 0;
     if (n < 2 || n > 12) return error(F("Resultado_Dados tiene que ser 2..12"));
     mostrarDado((uint8_t)n);
+    if (n == 7) {
+        pararTitileo();                         // con 7 no produce nadie
+    } else {
+        dadosTitilando = (uint8_t)n;            // empiezan apagadas (se nota enseguida)
+        dadosApagadas = true;
+        mostrarTableroSin(dadosTitilando);
+        ultimoCambioDados = millis();
+    }
     return ok();
 }
 
@@ -472,6 +496,7 @@ static bool festejar(JsonObjectConst msg) {
 //   "Celdas":[{"Id":1,"Recurso":"Wood","Numero":5}, ...]   (el desierto viene sin Numero)
 static bool recibirParametros(JsonObjectConst msg, JsonArrayConst nom) {
     leerReplay(msg);
+    pararTitileo();
     JsonArrayConst celdas = CAMPO(msg, "Celdas");
 
     // Primero se revisan las celdas, para no dejar el tablero a medias si vienen mal
@@ -519,9 +544,11 @@ bool procesarLinea(char *texto) {
 
     // Si quedo basura pegada adelante del JSON (por ejemplo, del reinicio al conectar),
     // se arranca desde la primera llave.
+    // (Solo si la llave esta entre los primeros 4 caracteres: si se perdio el principio de un
+    // mensaje, NO se busca una llave del medio, asi contesta "JSON invalido" y la pagina lo reenvia.)
     if (*texto != '{') {
         char *llave = strchr(texto, '{');
-        if (llave) texto = llave;
+        if (llave && llave - texto <= 4) texto = llave;
     }
 
     // Atajo para el monitor serie: escribir "generar" (o "g") arma otro tablero al azar
@@ -536,7 +563,7 @@ bool procesarLinea(char *texto) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, texto);
     if (err) return error(F("JSON invalido"));
-    if (!doc.is<JsonObject>()) return error(F("se esperaba un objeto {...}"));
+    if (!doc.is<JsonObject>()) return error(F("JSON invalido (se esperaba un objeto {...})"));
     JsonObjectConst msg = doc.as<JsonObjectConst>();
 
     // Parametros_Iniciales que manda el Lobby (no tiene Tipo): nombres y, si vienen, las Celdas
@@ -547,11 +574,16 @@ bool procesarLinea(char *texto) {
     if (CAMPO(msg, "Tipo").isNull()) return error(F("falta Tipo"));
 
     int8_t codigo = codigoDeTipo(CAMPO(msg, "Tipo"));
-    if (codigo >= 0 && codigo < NUM_EVENTOS) registrarEventoLcd(codigo, msg);
+    if (codigo >= 0 && codigo < NUM_EVENTOS) {
+        registrarEventoLcd(codigo, msg);
+        // Cualquier evento que no sea la tirada o el reparto de recursos corta el titileo
+        if (codigo != EV_DADOS && codigo != EV_PRODUCCION) pararTitileo();
+    }
 
     switch (codigo) {
         case MSG_TABLERO:     return recibirTablero(msg);
         case MSG_MODO:        return recibirModo(msg);
+        case MSG_FIN_PRODUCCION: pararTitileo(); return ok();
         case MSG_REINICIAR:   return reiniciar();
         case MSG_GENERAR:     return generar();
         case EV_CARRETERA:    return ponerCamino(msg);
@@ -607,6 +639,17 @@ void actualizarReceptor() {
         ultimoReenvioLcd = millis();
         lcdMarcarParaReenviar(0);
         lcdEnviarPendientes();
+    }
+
+    // Casillas de los dados titilando. Cada cambio repinta la tira de casillas (~6 ms sin
+    // interrupciones), asi que solo se hace si no esta llegando nada por el USB desde hace
+    // SILENCIO_USB_MS (si un mensaje empieza justo durante el repintado, la pagina lo reenvia).
+    if (dadosTitilando && largo == 0 && Serial.available() == 0 &&
+        millis() - ultimoByte >= SILENCIO_USB_MS &&
+        millis() - ultimoCambioDados >= PARPADEO_DADOS_MS) {
+        dadosApagadas = !dadosApagadas;
+        mostrarTableroSin(dadosApagadas ? dadosTitilando : 0);
+        ultimoCambioDados = millis();
     }
 
     // Linea a medias abandonada: se descarta
