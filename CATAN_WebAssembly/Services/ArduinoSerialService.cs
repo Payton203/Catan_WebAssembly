@@ -129,11 +129,16 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
             Colores = jugadores.ListaJugadores.Select(j => j.Color).ToList(),   // "#00FF00"...
             Casillas = celdas.Select(c => c.Recurso.ToString()).ToList(),       // Wood..Desert
             Numeros = celdas.Select(c => c.Label ?? 0).ToList(),                // desierto = 0
-            Ladron = 0                                                          // 0 = sin ladron
+            Ladron = 0,                                                         // 0 = sin ladron
+            Replay = tablero.Replay                                             // cartel REPLAY
         });
         TableroEnviado = r.StartsWith("OK");
         return r;
     }
+
+    /// <summary>CAMBIO (tablero): avisa si la pagina esta en modo Replay (el tablero muestra
+    /// el cartel "REPLAY" en la pantalla 240x128).</summary>
+    public Task<string> EnviarModoAsync(bool replay) => SendJsonAsync(new { Tipo = "Modo", Replay = replay });
 
     /// <summary>Apaga los caminos y devuelve el ladron a su casilla inicial (el tablero queda).</summary>
     public Task<string> ReiniciarTableroAsync() => SendJsonAsync(new { Tipo = "Reiniciar" });

@@ -197,6 +197,8 @@
 
     private async Task Desconectar()
     {
+        // CAMBIO (tablero): antes de desconectar se apaga el cartel REPLAY del tablero
+        try { if (Serial.IsConnected) await Serial.EnviarModoAsync(false); } catch (Exception) { }
         await Serial.DisconnectAsync();
         _bloqueados.Clear(); // sin Arduino, los campos vuelven a ser editables a mano
     }
@@ -241,6 +243,8 @@
 
         if (Serial.IsConnected && !BoardState.EjemploActivo)
             await Serial.SendJsonAsync(Parametros_Iniciales_);
+        if (Serial.IsConnected)
+            await Serial.EnviarModoAsync(BoardState.Replay);   // CAMBIO (tablero): cartel REPLAY
         Nav.NavigateTo(RutaPartida);
     }
 

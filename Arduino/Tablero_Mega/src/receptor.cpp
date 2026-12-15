@@ -95,7 +95,7 @@ enum CodigoMensaje : int8_t {
     EV_COMERCIO_BANCA, EV_COMERCIO_JUGADORES, EV_MOVER_LADRON, EV_ROBAR, EV_DESCARTE,
     EV_COMPRAR_CARTA, EV_JUGAR_CARTA, EV_GRAN_RUTA, EV_EJERCITO, EV_VICTORIA,
     NUM_EVENTOS,
-    MSG_TABLERO = 100, MSG_REINICIAR, MSG_GENERAR, MSG_DESCONOCIDO = -1
+    MSG_TABLERO = 100, MSG_REINICIAR, MSG_GENERAR, MSG_MODO, MSG_DESCONOCIDO = -1
 };
 
 static const char N00[] PROGMEM = "Construccion_Estructura";
@@ -126,6 +126,7 @@ static int8_t codigoDeTipo(JsonVariantConst tipo) {
     if (!s) return MSG_DESCONOCIDO;
     if (strcmp_P(s, PSTR("Tablero")) == 0)   return MSG_TABLERO;
     if (strcmp_P(s, PSTR("Reiniciar")) == 0) return MSG_REINICIAR;
+    if (strcmp_P(s, PSTR("Modo")) == 0)      return MSG_MODO;
     if (strcmp_P(s, PSTR("Generar")) == 0)   return MSG_GENERAR;
     for (uint8_t i = 0; i < NUM_EVENTOS; i++)
         if (strcmp_P(s, (const char *)pgm_read_ptr(&NOMBRES_EVENTO[i])) == 0) return (int8_t)i;
@@ -186,7 +187,11 @@ static int     lcdTurno = -1;                         // -1 = no vino "Turno"
 static char    lcdEvento[LARGO_EVENTO + 1];           // "Affre: construye camino"
 static char    lcdDados[12];                          // "3+5=8", "8" o "" (todavia no se tiro)
 static char    lcdComentario[LARGO_RENGLON + 1];      // ya en ASCII y recortado
+#if PANTALLA_LCD_PASO != 6
 static uint8_t lcdRotativo = 0;                       // renglon que se reenvia por las dudas
+#endif
+static bool    modoReplay = false;                    // la pagina esta en modo Replay (cartel)
+static unsigned long ultimoReenvioLcd = 0;
 
 static void lcdBorrarEstado() {
     lcdJugador = -1;
@@ -196,14 +201,26 @@ static void lcdBorrarEstado() {
     lcdComentario[0] = '\0';
 }
 
+#if PANTALLA_LCD_PASO != 6
 // Id de la pagina (1..19) de una casilla del tablero; 0 = ninguna
 static uint8_t idWebDeCasilla(uint8_t c) {
     for (uint8_t id = 1; id <= NUM_CASILLAS; id++)
         if (casillaDeIdWeb(id) == c) return id;
     return 0;
 }
+#endif
 
 static void actualizarLcd() {
+#if PANTALLA_LCD_PASO == 6
+    // Cartel: "REPLAY" en modo Replay, si no la pantalla en blanco
+    char r[8];
+    if (modoReplay) strcpy_P(r, PSTR("REPLAY"));
+    else            r[0] = '\0';
+    lcdEscribir(0, r);
+    lcdMarcarParaReenviar(0);                             // por si el UNO se reinicio
+    lcdEnviarPendientes();
+    ultimoReenvioLcd = millis();
+#else
     char r[LARGO_EVENTO + 1];
 
     if (lcdTurno >= 0) snprintf_P(r, sizeof(r), PSTR("CATAN   Turno %d"), lcdTurno);
@@ -231,6 +248,22 @@ static void actualizarLcd() {
     lcdMarcarParaReenviar(lcdRotativo);                   // por si el UNO se reinicio
     lcdRotativo = (lcdRotativo + 1) % RENGLONES_LCD;
     lcdEnviarPendientes();
+    ultimoReenvioLcd = millis();
+#endif
+}
+
+// "Replay" (true/false) opcional en Tablero y Parametros_Iniciales
+static void leerReplay(JsonObjectConst msg) {
+    JsonVariantConst v = CAMPO(msg, "Replay");
+    if (v.is<bool>()) modoReplay = v.as<bool>();
+}
+
+// Mensaje {"Tipo":"Modo","Replay":true}: la pagina avisa si esta en modo Replay
+static bool recibirModo(JsonObjectConst msg) {
+    JsonVariantConst v = CAMPO(msg, "Replay");
+    if (!v.is<bool>()) return error(F("Modo: falta Replay (true o false)"));
+    modoReplay = v.as<bool>();
+    return ok();
 }
 
 // Guarda lo que hay que mostrar de un evento del historial (se llama con el mensaje
@@ -325,6 +358,7 @@ static void redibujarTodo() {
 // ---------------------------------------------------------------------------
 static bool recibirTablero(JsonObjectConst msg) {
     lcdBorrarEstado();
+    leerReplay(msg);
     JsonArrayConst tipos = CAMPO(msg, "Casillas");
     JsonArrayConst numeros = CAMPO(msg, "Numeros");
     if (tipos.size() != NUM_CASILLAS || numeros.size() != NUM_CASILLAS)
@@ -437,6 +471,7 @@ static bool festejar(JsonObjectConst msg) {
 // el commit del 11/12, las 19 Celdas del tablero que armo la pagina:
 //   "Celdas":[{"Id":1,"Recurso":"Wood","Numero":5}, ...]   (el desierto viene sin Numero)
 static bool recibirParametros(JsonObjectConst msg, JsonArrayConst nom) {
+    leerReplay(msg);
     JsonArrayConst celdas = CAMPO(msg, "Celdas");
 
     // Primero se revisan las celdas, para no dejar el tablero a medias si vienen mal
@@ -492,6 +527,11 @@ bool procesarLinea(char *texto) {
     // Atajo para el monitor serie: escribir "generar" (o "g") arma otro tablero al azar
     if (strcasecmp_P(texto, PSTR("generar")) == 0 || strcasecmp_P(texto, PSTR("g")) == 0)
         return generar();
+    // "r": prende/apaga el modo Replay (para probar el cartel sin la pagina)
+    if (strcasecmp_P(texto, PSTR("r")) == 0) {
+        modoReplay = !modoReplay;
+        return ok();
+    }
 
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, texto);
@@ -511,6 +551,7 @@ bool procesarLinea(char *texto) {
 
     switch (codigo) {
         case MSG_TABLERO:     return recibirTablero(msg);
+        case MSG_MODO:        return recibirModo(msg);
         case MSG_REINICIAR:   return reiniciar();
         case MSG_GENERAR:     return generar();
         case EV_CARRETERA:    return ponerCamino(msg);
@@ -556,6 +597,16 @@ void actualizarReceptor() {
         }
         if (largo < LARGO_MAX_LINEA) linea[largo++] = c;
         else desbordada = true;
+    }
+
+    // Cartel de la pantalla: el renglon 0 se reenvia cada 1 s (si el UNO se reinicio, vuelve).
+    // Es un mensaje corto (~2 ms) y solo cuando no esta llegando nada por el USB y el UNO
+    // venia contestando (si no contesta, se reintenta con el siguiente mensaje de la pagina).
+    if (largo == 0 && Serial.available() == 0 && lcdResponde() &&
+        millis() - ultimoReenvioLcd >= LCD_REENVIO_MS) {
+        ultimoReenvioLcd = millis();
+        lcdMarcarParaReenviar(0);
+        lcdEnviarPendientes();
     }
 
     // Linea a medias abandonada: se descarta

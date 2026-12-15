@@ -27,6 +27,11 @@
 //    Apaga los caminos, devuelve el ladron a su casilla inicial y apaga el dado.
 //    El tablero (recursos, numeros, nombres) queda igual.
 //
+// 2a) Modo (la pagina avisa si esta en modo Replay; con la pantalla del paso 6 se muestra
+//     el cartel "REPLAY"):   {"Tipo":"Modo","Replay":true}   -> OK
+//     "Tablero" y Parametros_Iniciales tambien pueden traer "Replay":true/false.
+//     Desde el monitor serie, escribir solo  r  lo prende/apaga.
+//
 // 2b) Generar (tablero al azar armado por el Arduino, sin la pagina):
 //    {"Tipo":"Generar"}     o, desde el monitor serie, escribir solo:  generar   (o  g)
 //    Mezcla los recursos, pone las fichas en espiral y el ladron en el desierto.

@@ -60,7 +60,7 @@ void inicializarLcd() {
     Wire.setClock(LCD_I2C_HZ);
     Wire.setWireTimeout(LCD_TIMEOUT_US, true);
     for (uint8_t r = 0; r < RENGLONES_LCD; r++) texto[r][0] = '\0';
-    pendientes = 0xFF;                     // la primera vez se mandan todos
+    pendientes = RENGLONES_EN_USO;         // la primera vez se mandan todos
     responde = true;
 }
 
@@ -70,15 +70,15 @@ void lcdEscribir(uint8_t renglon, const char *nuevo) {
     lcdAscii(tmp, nuevo, LARGO_RENGLON);
     if (strcmp(tmp, texto[renglon]) != 0) {
         strcpy(texto[renglon], tmp);
-        pendientes |= (uint8_t)(1 << renglon);
+        pendientes |= (uint8_t)(1 << renglon) & RENGLONES_EN_USO;
     }
 }
 
 void lcdMarcarParaReenviar(uint8_t renglon) {
-    if (renglon < RENGLONES_LCD) pendientes |= (uint8_t)(1 << renglon);
+    if (renglon < RENGLONES_LCD) pendientes |= (uint8_t)(1 << renglon) & RENGLONES_EN_USO;
 }
 
-void lcdMarcarTodoParaReenviar() { pendientes = 0xFF; }
+void lcdMarcarTodoParaReenviar() { pendientes = RENGLONES_EN_USO; }
 
 bool lcdResponde() { return responde; }
 
@@ -91,7 +91,7 @@ static void mandarUno() {
             pendientes &= (uint8_t)~(1 << r);
             if (!responde) {
                 responde = true;
-                pendientes = 0xFF;
+                pendientes = RENGLONES_EN_USO;
             }
         } else {
             responde = false;
