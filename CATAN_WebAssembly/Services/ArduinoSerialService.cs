@@ -36,6 +36,12 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     private const int EsperaRespuestaMs = 2000;
     private const int EsperaListoMs = 5000;
 
+    // CAMBIO (tablero): las reconstrucciones (ir para atras o saltar a un evento) mandan
+    // muchos mensajes seguidos. _secuencia hace que no se mezclen con otros envios del
+    // historial, y _generacion corta una reconstruccion vieja si se pidio otra mas nueva.
+    private readonly SemaphoreSlim _secuencia = new(1, 1);
+    private int _generacion;
+
     // CAMBIO (tablero): enums como texto y sin los campos null (lineas mas cortas y legibles).
     // El Arduino tambien entiende los enums como numero, pero asi se lee mejor en el monitor serie.
     private static readonly JsonSerializerOptions _opcionesArduino = new()
@@ -132,12 +138,33 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     /// <summary>Apaga los caminos y devuelve el ladron a su casilla inicial (el tablero queda).</summary>
     public Task<string> ReiniciarTableroAsync() => SendJsonAsync(new { Tipo = "Reiniciar" });
 
-    /// <summary>Deja el tablero fisico igual a la lista de eventos (para ir para atras).</summary>
-    public async Task ReconstruirTableroAsync(IEnumerable<HistorialEvento> eventos)
+    /// <summary>CAMBIO (tablero): ejecuta 'accion' sin que se mezcle con otra secuencia de envios
+    /// (un evento del Replay, o una reconstruccion entera). Se ejecutan en el orden en que se piden.</summary>
+    public async Task EnSecuenciaAsync(Func<Task> accion)
     {
+        await _secuencia.WaitAsync();
+        try { await accion(); }
+        finally { _secuencia.Release(); }
+    }
+
+    /// <summary>CAMBIO (tablero): numera una reconstruccion nueva; las anteriores dejan de ser vigentes.</summary>
+    public int NuevaReconstruccion() => Interlocked.Increment(ref _generacion);
+
+    /// <summary>CAMBIO (tablero): la reconstruccion 'generacion' sigue siendo la ultima que se pidio.</summary>
+    public bool EsVigente(int generacion) => generacion == Volatile.Read(ref _generacion);
+
+    /// <summary>Deja el tablero fisico igual a la lista de eventos (para ir para atras o saltar).
+    /// CAMBIO (tablero): si se pide otra reconstruccion mientras tanto, esta se corta.</summary>
+    public async Task ReconstruirTableroAsync(IEnumerable<HistorialEvento> eventos, int generacion)
+    {
+        var lista = eventos.Where(e => e.aplicado).ToList();
+        if (!EsVigente(generacion)) return;
         await ReiniciarTableroAsync();
-        foreach (var e in eventos.ToList())
-            if (e.aplicado) await SendJsonAsync(e);
+        foreach (var e in lista)
+        {
+            if (!EsVigente(generacion)) return;
+            await SendJsonAsync(e);
+        }
     }
 
     public async Task DisconnectAsync()

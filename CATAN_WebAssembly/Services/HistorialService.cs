@@ -101,6 +101,7 @@ namespace CATAN_WebAssembly.Services
             var destino = Historial.Take(Math.Clamp(cantidad, 0, Historial.Count)).ToList();
             partidaService.ReconstruirEstadoDesdeHistorial(destino);
             Historial_Mostrar = destino;
+            OnHistorialReconstruido?.Invoke(destino.ToList());   // CAMBIO (tablero): el tablero fisico tambien salta
             OnAccion?.Invoke();
         }
         //

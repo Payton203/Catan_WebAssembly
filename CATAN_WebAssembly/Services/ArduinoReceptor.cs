@@ -27,24 +27,36 @@ namespace CATAN_WebAssembly.Services
             historial.OnEventoMostrado += async e =>
             {
                 if (!serial.IsConnected) return;
+                // CAMBIO (tablero): al mostrar el primer evento del Replay (o si el Arduino
+                // todavia no lo tiene), primero se le manda el tablero
+                bool esPrimero = historial.Historial_Mostrar.Count == 1;
                 try
                 {
-                    // CAMBIO (tablero): al mostrar el primer evento del Replay (o si el Arduino
-                    // todavia no lo tiene), primero se le manda el tablero
-                    if (!serial.TableroEnviado || historial.Historial_Mostrar.Count == 1)
-                        await serial.EnviarTableroAsync(tablero, jugadores);
-                    await serial.SendJsonAsync(e);
+                    await serial.EnSecuenciaAsync(async () =>
+                    {
+                        if (!serial.TableroEnviado || esPrimero)
+                            await serial.EnviarTableroAsync(tablero, jugadores);
+                        await serial.SendJsonAsync(e);
+                    });
                 }
                 catch (Exception) { /* puerto caído: la pantalla sigue sin el Arduino */ }
             };
-            // CAMBIO (tablero): al ir para atras, el tablero fisico tambien vuelve
+            // CAMBIO (tablero): al ir para atras o saltar a un evento, el tablero fisico tambien.
+            // Se copian ahora los eventos que estan aplicados (la lista y 'aplicado' pueden
+            // cambiar mientras se espera el turno para mandar).
             historial.OnHistorialReconstruido += async eventos =>
             {
                 if (!serial.IsConnected) return;
+                var aplicados = eventos.Where(ev => ev.aplicado).ToList();
+                int generacion = serial.NuevaReconstruccion();
                 try
                 {
-                    if (!serial.TableroEnviado) await serial.EnviarTableroAsync(tablero, jugadores);
-                    await serial.ReconstruirTableroAsync(eventos);
+                    await serial.EnSecuenciaAsync(async () =>
+                    {
+                        if (!serial.EsVigente(generacion)) return;   // ya se pidio otra mas nueva
+                        if (!serial.TableroEnviado) await serial.EnviarTableroAsync(tablero, jugadores);
+                        await serial.ReconstruirTableroAsync(aplicados, generacion);
+                    });
                 }
                 catch (Exception) { /* puerto caído */ }
             };
