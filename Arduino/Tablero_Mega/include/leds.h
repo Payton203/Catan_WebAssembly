@@ -123,6 +123,12 @@ void mostrarTablero();             // pinta los LEDs de las 19 casillas segun su
 // Igual, pero deja APAGADAS las casillas con ese numero (menos la del ladron, que no produce).
 // numero = 0: ninguna. Se usa para que titilen las casillas del numero que salio en los dados.
 void mostrarTableroSin(uint8_t numero);
+
+// Para la animacion de cuando se genera el tablero (receptor.cpp):
+void     apagarCasillas();                          // borra el buffer de la tira de casillas
+void     pintarCasillaColor(uint8_t c, uint32_t color); // una casilla entera de un color (en el buffer)
+void     mostrarCasillas();                         // manda el buffer a la tira
+uint32_t colorAlAzar();                             // color saturado al azar
 void mostrarPuente(uint8_t arista);// enciende (o apaga, si esta libre) el LED de ese puente
 void mostrarPuentes();             // repinta todos los puentes segun aristas[]
 

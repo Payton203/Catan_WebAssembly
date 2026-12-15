@@ -241,10 +241,26 @@
         .Select(c => new CeldaSerial(c.Id, c.Recurso, c.Label))
         .ToList();
 
-        if (Serial.IsConnected && !BoardState.EjemploActivo)
-            await Serial.SendJsonAsync(Parametros_Iniciales_);
+        // CAMBIO (tablero): con las Celdas el Arduino hace la animacion de generacion (~8 s);
+        // en la partida de ejemplo se le manda el tablero del ejemplo, tambien animado.
+        // No se espera a que termine: se pasa a la partida y los mensajes siguientes de la
+        // pagina esperan su turno (EnSecuenciaAsync), asi llegan en orden.
         if (Serial.IsConnected)
-            await Serial.EnviarModoAsync(BoardState.Replay);   // CAMBIO (tablero): cartel REPLAY
+        {
+            bool ejemplo = BoardState.EjemploActivo, replay = BoardState.Replay;
+            _ = Serial.EnSecuenciaAsync(async () =>
+            {
+                try
+                {
+                    if (!ejemplo)
+                        await Serial.SendJsonAsync(Parametros_Iniciales_, ArduinoSerialService.EsperaAnimacionMs);
+                    else
+                        await Serial.EnviarTableroAsync(BoardState, Jugador_, animar: true);
+                    await Serial.EnviarModoAsync(replay);   // cartel REPLAY
+                }
+                catch (Exception) { /* puerto caido: la partida sigue sin el tablero */ }
+            });
+        }
         Nav.NavigateTo(RutaPartida);
     }
 

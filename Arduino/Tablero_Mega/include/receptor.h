@@ -32,6 +32,9 @@
 //     "Tablero" y Parametros_Iniciales tambien pueden traer "Replay":true/false.
 //     Desde el monitor serie, escribir solo  r  lo prende/apaga.
 //
+// 2d) "Tablero" con "Animar":true hace la animacion de generacion antes de mostrarlo
+//     (ver ANIMAR_GENERACION). Tambien la hacen "Generar" y Parametros_Iniciales con Celdas.
+//
 // 2c) Fin_Produccion:   {"Tipo":"Fin_Produccion"}   -> OK
 //     Con "Tirada_Dados" empiezan a titilar las casillas del numero que salio (menos la del
 //     ladron). Siguen titilando con los "Produccion_Recursos" y paran con este mensaje (la
@@ -87,6 +90,18 @@
 #define LINEA_ABANDONADA_MS   500    // linea sin terminar y sin bytes nuevos: se descarta
 #define PARPADEO_DADOS_MS     400    // las casillas del numero de los dados titilan con este periodo
 #define SILENCIO_USB_MS       100    // sin titilar hasta 100 ms despues del ultimo byte del USB
+
+// Animacion cuando se genera un tablero (al arrancar, "Generar", Parametros_Iniciales con Celdas
+// y "Tablero" con "Animar":true). Las casillas se van prendiendo en espiral, desde la 0 (arriba a
+// la izquierda) hasta la 18 (el centro), con colores y numeros al azar que cambian; despues de
+// ANIM_ESPERA_MS el tablero titila ANIM_TITILEOS veces y queda el tablero generado.
+// Dura unos 8 s: la pagina espera el OK de esos mensajes hasta 15 s.
+#define ANIMAR_GENERACION     1      // 0 = sin animacion
+#define ANIM_PASO_MS          300    // cada cuanto se prende la casilla siguiente
+#define ANIM_CUADRO_MS        100    // cada cuanto cambian los colores y numeros al azar
+#define ANIM_ESPERA_MS        1000   // al llegar al centro, antes de titilar
+#define ANIM_TITILEOS         3
+#define ANIM_TITILEO_MS       250    // apagado y prendido de cada titileo
 
 void inicializarReceptor();   // en setup(), despues de inicializar LEDs y pantallas
 void actualizarReceptor();    // en loop(): lee el USB y hace titilar el ladron

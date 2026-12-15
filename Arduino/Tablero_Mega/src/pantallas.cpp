@@ -69,6 +69,10 @@ void mostrarNumeroCasilla(uint8_t casilla) {
     escribirVentana(pgm_read_byte(&VENTANA_DE_CASILLA[casilla]), numero);
 }
 
+void escribirNumeroCasilla(uint8_t casilla, uint8_t numero) {
+    if (casilla < NUM_CASILLAS) escribirVentana(pgm_read_byte(&VENTANA_DE_CASILLA[casilla]), numero);
+}
+
 void ocultarNumeroCasilla(uint8_t casilla) {
     if (casilla < NUM_CASILLAS) escribirVentana(pgm_read_byte(&VENTANA_DE_CASILLA[casilla]), 0);
 }

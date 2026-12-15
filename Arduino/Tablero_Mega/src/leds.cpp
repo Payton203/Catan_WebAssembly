@@ -106,6 +106,21 @@ void inicializarLeds() {
 
 void mostrarTablero() { mostrarTableroSin(0); }
 
+// --- Para la animacion de cuando se genera el tablero ---
+void apagarCasillas() { pixels.clear(); }
+
+void pintarCasillaColor(uint8_t c, uint32_t color) {
+    if (c >= NUM_CASILLAS) return;
+    uint8_t grupo = pgm_read_byte(&GRUPO_DE_CASILLA[c]);
+    pixels.fill(color, inicioGrupo[grupo], pgm_read_byte(&LEDS_DEL_GRUPO[grupo]));
+}
+
+void mostrarCasillas() { pixels.show(); }
+
+uint32_t colorAlAzar() {
+    return Adafruit_NeoPixel::gamma32(Adafruit_NeoPixel::ColorHSV((uint16_t)random(65536L), 255, 255));
+}
+
 void mostrarTableroSin(uint8_t numero) {
     pixels.clear();
     for (uint8_t c = 0; c < NUM_CASILLAS; c++) {

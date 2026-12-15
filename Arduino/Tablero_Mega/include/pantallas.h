@@ -81,6 +81,7 @@ void setBrilloPantallas(uint8_t brillo);    // 0..15
 // Llamar despues de generarTablero().
 void mostrarNumeros();
 void mostrarNumeroCasilla(uint8_t casilla);   // refresca una sola casilla
+void escribirNumeroCasilla(uint8_t casilla, uint8_t numero);  // cualquier numero (0 = apagado), para animaciones
 void ocultarNumeroCasilla(uint8_t casilla);   // apaga su ventana (para el titileo del ladron)
 
 // Muestra la tirada en la ventana del dado (2..12). Con 0 la apaga.

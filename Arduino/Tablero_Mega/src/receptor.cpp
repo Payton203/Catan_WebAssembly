@@ -355,6 +355,61 @@ static void reiniciarParpadeo() {
     if (casillaLadron < NUM_CASILLAS) mostrarNumeroCasilla(casillaLadron);
 }
 
+// Animacion de cuando se genera un tablero (ver ANIMAR_GENERACION en receptor.h).
+// Bloquea unos 8 s: solo se llama mientras la pagina espera la respuesta (o en el arranque,
+// antes de mandar LISTO), asi no se pierden datos del USB.
+#if ANIMAR_GENERACION
+// Un cuadro: las casillas 0..hasta con un color y un numero al azar, el resto apagado
+static void cuadroAlAzar(uint8_t hasta) {
+    apagarCasillas();
+    for (uint8_t c = 0; c <= hasta && c < NUM_CASILLAS; c++) {
+        pintarCasillaColor(c, colorAlAzar());
+        escribirNumeroCasilla(c, (uint8_t)random(2, 13));
+    }
+    mostrarCasillas();
+}
+
+// Cuadros al azar hasta que llegue 'hastaMs'
+static void animarHasta(uint8_t hasta, unsigned long hastaMs) {
+    while ((long)(hastaMs - millis()) > 0) {
+        unsigned long t = millis();
+        cuadroAlAzar(hasta);
+        long faltaCuadro = (long)ANIM_CUADRO_MS - (long)(millis() - t);
+        long faltaPaso   = (long)(hastaMs - millis());
+        long espera = faltaCuadro < faltaPaso ? faltaCuadro : faltaPaso;
+        if (espera > 0) delay((unsigned long)espera);
+    }
+}
+
+static void animarGeneracion() {
+    for (uint8_t p = 0; p < PASOS_RECONFIGURAR; p++) reconfigurarPantallas(p);
+    apagarPantallas();
+    apagarCasillas();
+    mostrarCasillas();
+
+    // Espiral: casilla 0 (arriba a la izquierda) ... casilla 18 (el centro)
+    unsigned long t = millis();
+    for (uint8_t c = 0; c < NUM_CASILLAS; c++) {
+        t += ANIM_PASO_MS;
+        animarHasta(c, t);
+    }
+    animarHasta(NUM_CASILLAS - 1, t + ANIM_ESPERA_MS);
+
+    // Titila el tablero generado
+    for (uint8_t i = 0; i < ANIM_TITILEOS; i++) {
+        apagarCasillas();
+        mostrarCasillas();
+        apagarPantallas();
+        delay(ANIM_TITILEO_MS);
+        mostrarTablero();
+        mostrarNumeros();
+        delay(ANIM_TITILEO_MS);
+    }
+}
+#else
+static void animarGeneracion() { }
+#endif
+
 static void redibujarTodo() {
     mostrarTablero();
     // Antes de escribir los numeros se reconfiguran los MAX7219 (por si se reiniciaron por
@@ -415,6 +470,7 @@ static bool recibirTablero(JsonObjectConst msg) {
 
     apagarCaminos();
     mostrarDado(0);
+    if (CAMPO(msg, "Animar").as<bool>()) animarGeneracion();
     redibujarTodo();
     return ok();
 }
@@ -428,6 +484,7 @@ void generarTableroAlAzar() {
     generarTablero();                 // mapa.cpp: llena casillas[] y pone el ladron en el desierto
     ladronInicial = casillaLadron;
     mostrarDado(0);
+    animarGeneracion();
     redibujarTodo();
 }
 
@@ -532,6 +589,7 @@ static bool recibirParametros(JsonObjectConst msg, JsonArrayConst nom) {
         casillaLadron = ladronInicial;
         apagarCaminos();
         mostrarDado(0);
+        animarGeneracion();
         redibujarTodo();
     }
     lcdBorrarEstado();

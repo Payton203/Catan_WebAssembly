@@ -46,4 +46,8 @@ Están detallados en `Tablero_Mega/include/receptor.h`. En resumen:
 
 Con `Tirada_Dados` titilan los LEDs de las casillas del número que salió (menos la del ladrón, que no produce). Siguen titilando mientras llegan los `Produccion_Recursos` y paran con `Fin_Produccion`, que la página manda después de la última producción, o con cualquier otro evento.
 
-A cada mensaje contesta `OK` o `ERROR <motivo>`. Mientras titilan las casillas, el Mega repinta la tira cada 0,4 s y en ese momento (unos 6 ms) no escucha el USB. Si un mensaje se pierde por eso, el Mega contesta `ERROR JSON invalido` o no contesta, y la página lo manda una vez más. Al arrancar arma un tablero al azar y manda `LISTO`.
+A cada mensaje contesta `OK` o `ERROR <motivo>`. Mientras titilan las casillas, el Mega repinta la tira cada 0,4 s y en ese momento (unos 6 ms) no escucha el USB. Si un mensaje se pierde por eso, el Mega contesta `ERROR JSON invalido` o no contesta, y la página lo manda una vez más. Al arrancar arma un tablero al azar (con la animación de abajo) y manda `LISTO`.
+
+## Animación al generar un tablero
+
+Cuando se genera un tablero (al arrancar, con `Generar` o `g`, con `Parametros_Iniciales` que trae las 19 `Celdas` y con `Tablero` que trae `"Animar":true`), las casillas se van prendiendo en espiral, una cada 300 ms, desde la casilla 0 del Mega (arriba a la izquierda) hasta la 18 (la del medio). Las que ya están prendidas cambian de color y de número al azar cada 100 ms. Al llegar al centro siguen así 1 s, después el tablero titila 3 veces (250 ms apagado y 250 ms prendido) y queda el tablero generado. Dura unos 8 s y el `OK` (o el `LISTO`) sale al terminar; la página espera esos mensajes hasta 15 s. Los tiempos están en `include/receptor.h` (`ANIM_...`) y con `ANIMAR_GENERACION 0` se saca la animación. Los intercambios de casillas y los tableros del Replay no se animan.

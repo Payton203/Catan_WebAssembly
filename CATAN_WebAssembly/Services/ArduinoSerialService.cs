@@ -34,7 +34,9 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     private TaskCompletionSource<string>? _respuesta;
     private TaskCompletionSource<bool>? _listo;
     private const int EsperaRespuestaMs = 3000;     // CAMBIO (tablero): el festejo de Victoria tarda ~2 s
-    private const int EsperaListoMs = 5000;
+    private const int EsperaListoMs = 15000;        // CAMBIO (tablero): al arrancar hace la animacion (~8 s)
+    /// <summary>CAMBIO (tablero): espera para los mensajes que generan un tablero (animacion de ~8 s).</summary>
+    public const int EsperaAnimacionMs = 15000;
 
     // CAMBIO (tablero): las reconstrucciones (ir para atras o saltar a un evento) mandan
     // muchos mensajes seguidos. _secuencia hace que no se mezclen con otros envios del
@@ -86,7 +88,7 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
 
     /// <summary>Serializa el objeto a JSON y lo manda como una línea terminada en '\n'.</summary>
     /// CAMBIO (tablero): espera el "OK" del Arduino antes de volver. Devuelve la respuesta.
-    public async Task<string> SendJsonAsync<T>(T mensaje)
+    public async Task<string> SendJsonAsync<T>(T mensaje, int esperaMs = EsperaRespuestaMs)   // CAMBIO (tablero): esperaMs
     {
         var module = await GetModuleAsync();
         var json = JsonSerializer.Serialize(mensaje, _opcionesArduino);
@@ -102,7 +104,7 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
             {
                 _respuesta = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
                 await module.InvokeVoidAsync("sendJson", json);
-                var primero = await Task.WhenAny(_respuesta.Task, Task.Delay(EsperaRespuestaMs));
+                var primero = await Task.WhenAny(_respuesta.Task, Task.Delay(esperaMs));
                 r = primero == _respuesta.Task ? _respuesta.Task.Result : "ERROR sin respuesta del tablero";
                 bool sePerdio = r.StartsWith("ERROR sin respuesta") || r.StartsWith("ERROR JSON invalido")
                                 || r.StartsWith("ERROR linea demasiado larga");
@@ -128,7 +130,8 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     /// (en orden de Id, 1..19), y nombre y color de cada jugador. Arranca sin ladron,
     /// igual que la pagina al reconstruir la partida.
     /// </summary>
-    public async Task<string> EnviarTableroAsync(CatanBoardState tablero, Jugador_Class jugadores)
+    // CAMBIO (tablero): animar = el Arduino hace la animacion de generacion antes de mostrarlo
+    public async Task<string> EnviarTableroAsync(CatanBoardState tablero, Jugador_Class jugadores, bool animar = false)
     {
         var celdas = tablero.Celdas.OrderBy(c => c.Id).ToList();
         if (celdas.Count != 19) return "ERROR el tablero de la pagina no esta armado";
@@ -141,8 +144,9 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
             Casillas = celdas.Select(c => c.Recurso.ToString()).ToList(),       // Wood..Desert
             Numeros = celdas.Select(c => c.Label ?? 0).ToList(),                // desierto = 0
             Ladron = 0,                                                         // 0 = sin ladron
-            Replay = tablero.Replay                                             // cartel REPLAY
-        });
+            Replay = tablero.Replay,                                            // cartel REPLAY
+            Animar = animar                                                     // animacion de generacion
+        }, animar ? EsperaAnimacionMs : EsperaRespuestaMs);
         TableroEnviado = r.StartsWith("OK");
         return r;
     }
