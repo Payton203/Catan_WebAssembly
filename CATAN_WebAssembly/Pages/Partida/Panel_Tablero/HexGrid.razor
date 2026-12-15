@@ -241,6 +241,13 @@
 
     private bool IsSelected(HexCell cell) => _selectedIds.Contains(cell.Id);
 
+    /// <summary>CAMBIO (tablero): deja ninguna casilla seleccionada (lo usa el intercambio de casillas).</summary>
+    public void LimpiarSeleccion()
+    {
+        _selectedIds.Clear();
+        StateHasChanged();
+    }
+
     private async Task SelectCell(HexCell cell)
     {
         if (!MultiSelect)

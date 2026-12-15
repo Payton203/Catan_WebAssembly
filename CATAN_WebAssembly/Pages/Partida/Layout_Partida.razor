@@ -66,7 +66,8 @@
         </div>
             <div class="catan-board">
                 <div class="catan-inner">
-                    <HexGrid Cells="_celdas"
+                    <HexGrid @ref="_hexGrid"
+                             Cells="_celdas"
                              RowLayout="new[] { 3, 4, 5, 4, 3 }"
                              GapRatio="Config.Valor_Gapratio"
                              SizeScale="Config.Valor_SizeScale"
@@ -180,6 +181,8 @@
     // uso la otra porque la entiendo mas y por eso la puedo modificar con mas precision
 
     private List<HexCell> _celdas = new List<HexCell>();
+    private HexGrid? _hexGrid;                 // CAMBIO (tablero): para borrar la seleccion despues de intercambiar
+    private int? _idParaIntercambiar;          // CAMBIO (tablero): primera casilla elegida para intercambiar
 
     // private List<HexCell> CrearCeldas()
     // {
@@ -420,13 +423,67 @@
 
     
     // Al hacer click:
-    private void HandleCellClick(HexCell cell)
+    private async Task HandleCellClick(HexCell cell)
     {
+        // CAMBIO (tablero): antes del primer evento (y fuera de la partida de ejemplo) un click
+        // elige una casilla y el siguiente, en otra casilla, las intercambia.
+        if (PuedeIntercambiarCasillas())
+        {
+            await ElegirParaIntercambiar(cell);
+            return;
+        }
         if (BoardState.Replay) return;
         Console.WriteLine($"Clickeaste la celda Id:{cell.Id} Alineacion: {cell.Alineacion} Recurso: {cell.Recurso}");
         if (cell.Has_Thief == false) cell.Has_Thief = true;
         else cell.Has_Thief = false;
         // if (cell.Externa == true) Console.WriteLine($"La celda {cell.Id} es externa");
+    }
+
+    // CAMBIO (tablero): solo se puede intercambiar antes de que pase nada en la partida
+    private bool PuedeIntercambiarCasillas() =>
+        !BoardState.EjemploActivo
+        && Historial_.Historial.Count == 0
+        && Historial_.Historial_Mostrar.Count == 0;
+
+    // CAMBIO (tablero): intercambia el contenido de dos casillas (recurso, numero, color y ladron).
+    // Cada casilla conserva su Id, es decir su lugar en el tablero; el Arduino recibe el tablero nuevo.
+    private async Task ElegirParaIntercambiar(HexCell cell)
+    {
+        if (_idParaIntercambiar is null)            // primera casilla
+        {
+            _idParaIntercambiar = cell.Id;
+            return;
+        }
+        if (_idParaIntercambiar == cell.Id)         // la misma otra vez: se cancela
+        {
+            _idParaIntercambiar = null;
+            return;
+        }
+
+        var a = BoardState.Celdas.FirstOrDefault(c => c.Id == _idParaIntercambiar);
+        var b = BoardState.Celdas.FirstOrDefault(c => c.Id == cell.Id);
+        _idParaIntercambiar = null;
+        _hexGrid?.LimpiarSeleccion();
+        if (a is null || b is null) return;
+
+        (a.Recurso, b.Recurso) = (b.Recurso, a.Recurso);
+        (a.Label, b.Label) = (b.Label, a.Label);
+        (a.BackgroundColor, b.BackgroundColor) = (b.BackgroundColor, a.BackgroundColor);
+        (a.Has_Thief, b.Has_Thief) = (b.Has_Thief, a.Has_Thief);
+        Console.WriteLine($"Casillas intercambiadas: Id {a.Id} <-> Id {b.Id}");
+
+        // Los parametros iniciales quedan con el tablero nuevo
+        Parametros_Iniciales_.Celdas = BoardState.Celdas
+            .OrderBy(c => c.Id)
+            .Select(c => new CeldaSerial(c.Id, c.Recurso, c.Label))
+            .ToList();
+        StateHasChanged();
+
+        if (Serial.IsConnected)
+        {
+            try { await Serial.EnSecuenciaAsync(() => Serial.EnviarTableroAsync(BoardState, Jugador_)); }
+            catch (Exception) { /* puerto caido: la pagina sigue sin el tablero */ }
+        }
     }
 
     private void HandleSelection(List<HexCell> seleccionadas)
