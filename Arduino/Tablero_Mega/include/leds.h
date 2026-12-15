@@ -97,13 +97,15 @@ const uint8_t GRUPO_DE_CASILLA[NUM_CASILLAS] PROGMEM = {
 //   66-71 alrededor de la casilla del centro.   255 = camino sin LED.
 //   Con LEDS_ANTIHORARIO = 1 cada anillo va al reves: el LED 0 es el agujero que en el
 //   dibujo es el 29 (a la izquierda de la casilla 0) y bajan en sentido antihorario.
+//   El dibujo que vale es Arduino/mapa_conexiones.png. Corregido el 15/12 con prueba_orden:
+//   el anillo del medio (42-59) arranca entre la casilla 0 y la 12 (un lugar antes).
 const uint8_t LED_DE_ARISTA[NUM_ARISTAS] PROGMEM = {
 #if LEDS_ANTIHORARIO
-    28, 41, 59, 30,  0, 29, 26, 40, 57, 58, 27, 24,
-    23, 39, 56, 25, 42, 43, 31,  2,  1, 65, 71, 60,
-    55, 64, 70, 22, 21, 38, 54, 44, 32,  5,  4,  3,
-    66, 61, 45, 69, 68, 67, 53, 52, 63, 20, 19, 18,
-    37, 46, 33,  7,  6, 62, 48, 47, 51, 50, 49, 17,
+    28, 41, 42, 30,  0, 29, 26, 40, 58, 59, 27, 24,
+    23, 39, 57, 25, 43, 44, 31,  2,  1, 65, 71, 60,
+    56, 64, 70, 22, 21, 38, 55, 45, 32,  5,  4,  3,
+    66, 61, 46, 69, 68, 67, 54, 53, 63, 20, 19, 18,
+    37, 47, 33,  7,  6, 62, 49, 48, 52, 51, 50, 17,
     16, 36, 34, 10,  9,  8, 35, 12, 11, 15, 14, 13
 #else
      1, 30, 42, 41, 29,  0,  3, 31, 44, 43,  2,  5,
