@@ -4,22 +4,28 @@ Página web (Blazor WebAssembly) del Catan electrónico, y en la carpeta `Arduin
 
 ## Rama desarrollo_claude: último cambio
 
-**Commit afd475b (15/12/2026): intercambiar casillas antes del primer evento.**
+**Commit 233d644 (15/12/2026): animación en espiral al generar el tablero.**
 
-Desde la página se pueden intercambiar dos casillas del tablero, y el cambio se ve también en el tablero físico.
+Cuando se genera un tablero, el tablero físico hace una animación antes de mostrarlo:
 
-- **Cómo se usa:** click en una casilla (queda resaltada) y después click en otra distinta: las dos se intercambian. Un segundo click en la misma casilla cancela.
-- **Qué se intercambia:** el recurso, el número, el color de fondo y el ladrón (si estaba en el desierto, se va con el desierto). El `Id` de cada casilla no cambia: cada posición del tablero conserva su Id y solo cambia su contenido.
-- **Cuándo se puede:** solo si no es la partida de ejemplo y todavía no hay ningún evento en el historial (`Historial` y `Historial_Mostrar` vacíos). Desde el primer evento, el click hace lo mismo que antes.
-- **Tablero físico:** después de cada intercambio, si el Arduino está conectado, se le manda el tablero completo (mensaje `Tablero`).
-- **Parámetros iniciales:** `Parametros_Iniciales.Celdas` se actualiza con el tablero nuevo.
-- Mientras se puede intercambiar, el click ya no alterna el ladrón en la casilla (era una función de prueba); desde el primer evento vuelve a funcionar como antes.
+- **Espiral:** las casillas se van prendiendo una cada 300 ms, desde la casilla 0 del Mega (arriba a la izquierda) hasta la 18 (la del medio).
+- **Colores y números al azar:** las casillas ya prendidas cambian cada 100 ms de color (LEDs) y de número (7 segmentos, del 2 al 12).
+- **Final:** al llegar al centro sigue 1 s así, después el tablero titila 3 veces (250 ms apagado, 250 ms prendido) y queda el tablero generado.
+- **Cuándo pasa:** al prender el Arduino, con `Generar` (o `g` desde el monitor serie), con `Parametros_Iniciales` que trae las 19 `Celdas` (al iniciar una partida) y con `Tablero` que trae `"Animar":true` (al iniciar la partida de ejemplo). Los intercambios de casillas y los tableros del Replay no se animan.
+- **Tiempos:** dura unos 8 s. El Arduino contesta `OK` (o manda `LISTO`, al arrancar) cuando termina; la página espera esos mensajes hasta 15 s. Durante la animación no se usa el USB, así que no se pierde nada: la página espera la respuesta antes de mandar lo siguiente.
+- **Página:** al iniciar la partida ya no se espera a que termine la animación para pasar a la pantalla de la partida; el mensaje va en la cola de envíos (`EnSecuenciaAsync`), así lo que se mande después llega en orden.
+- Los tiempos se cambian en `Arduino/Tablero_Mega/include/receptor.h` (`ANIM_PASO_MS`, `ANIM_CUADRO_MS`, `ANIM_ESPERA_MS`, `ANIM_TITILEOS`, `ANIM_TITILEO_MS`) y con `ANIMAR_GENERACION 0` se saca la animación.
 
 Archivos que cambiaron:
 
 | Archivo | Cambio |
 | --- | --- |
-| `CATAN_WebAssembly/Pages/Partida/Layout_Partida.razor` | `HandleCellClick` pasa a ser `async Task`; métodos nuevos `PuedeIntercambiarCasillas` y `ElegirParaIntercambiar`; `@ref="_hexGrid"` en el `HexGrid` |
-| `CATAN_WebAssembly/Pages/Partida/Panel_Tablero/HexGrid.razor` | Método público `LimpiarSeleccion()` para sacar el resaltado después de intercambiar |
+| `Arduino/Tablero_Mega/src/receptor.cpp` | `animarGeneracion()` (y `cuadroAlAzar`, `animarHasta`); se llama en `generarTableroAlAzar`, en `Parametros_Iniciales` con `Celdas` y en `Tablero` con `Animar` |
+| `Arduino/Tablero_Mega/include/receptor.h` | Constantes `ANIMAR_GENERACION` y `ANIM_*`; campo `Animar` del mensaje `Tablero` |
+| `Arduino/Tablero_Mega/src/leds.cpp`, `include/leds.h` | `apagarCasillas`, `pintarCasillaColor`, `mostrarCasillas`, `colorAlAzar` |
+| `Arduino/Tablero_Mega/src/pantallas.cpp`, `include/pantallas.h` | `escribirNumeroCasilla` (cualquier número en el 7 segmentos de una casilla) |
+| `Arduino/README.md` | Sección "Animación al generar un tablero" |
+| `CATAN_WebAssembly/Services/ArduinoSerialService.cs` | `SendJsonAsync(mensaje, esperaMs)`; `EnviarTableroAsync(..., animar)`; `EsperaAnimacionMs = 15000`; espera de `LISTO` de 5 a 15 s |
+| `CATAN_WebAssembly/Pages/Lobby.razor` | `IniciarPartida` manda `Parametros_Iniciales` (o el tablero del ejemplo, animado) y el `Modo` en la cola de envíos, esperando hasta 15 s |
 
 Los cambios anteriores de esta rama están en `Cambios anteriores de esta rama.txt`. Todos los cambios hechos sobre archivos que ya existían están marcados en el código con `// CAMBIO (tablero)`.

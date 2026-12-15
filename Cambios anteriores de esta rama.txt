@@ -4,9 +4,52 @@ CAMBIOS ANTERIORES DE LA RAMA desarrollo_claude
 La rama sale del commit 08be12a de desarrollo_post_feria (11/12/2026: la pagina
 manda las 19 casillas al Arduino en Parametros_Iniciales).
 Los commits estan del mas nuevo al mas viejo. Las horas son de Argentina.
-El ultimo commit (afd475b, intercambiar casillas) esta explicado en README.md.
+El ultimo commit (233d644, animacion al generar el tablero) esta explicado en
+README.md.
 Todos los cambios sobre archivos que ya existian estan marcados en el codigo con
 "// CAMBIO (tablero)".
+
+
+779a1da - 15/12/2026 16:49
+Pagina: pop-up titilante con las cartas de desarrollo y la victoria
+------------------------------------------------------------------------
+Pagina:
+- Componente nuevo Popup_Evento (Pages/Partida), puesto en Layout_Partida.
+- Victoria: "¡VICTORIA!" titilando en el color del jugador que gana; queda hasta
+  que se hace click.
+- Jugar_Carta_Desarrollo: el nombre de la carta con un patron al azar (arcoiris,
+  un color al azar, dos colores que se alternan o neon) y colores al azar; se
+  cierra a los 3 s o con un click.
+- Sale con los eventos del Replay (OnEventoMostrado) y con los de la partida en
+  vivo (evento nuevo HistorialService.OnEventoAgregado); no al volver para atras
+  ni al saltar en el historial.
+Archivos: Pages/Partida/Popup_Evento.razor y Popup_Evento.razor.css (nuevos),
+Pages/Partida/Layout_Partida.razor, Services/HistorialService.cs.
+
+
+4513249 - 15/12/2026 16:48
+README con el ultimo cambio y lista de los cambios anteriores de la rama
+------------------------------------------------------------------------
+- README.md con el commit afd475b y este archivo con los commits anteriores.
+
+
+afd475b - 15/12/2026 16:25
+Pagina: intercambiar casillas antes del primer evento
+------------------------------------------------------------------------
+Pagina:
+- Click en una casilla (queda resaltada) y despues en otra distinta: las dos se
+  intercambian. Un segundo click en la misma casilla cancela.
+- Se intercambian el recurso, el numero, el color de fondo y el ladron (si
+  estaba en el desierto, se va con el desierto). El Id de cada casilla no cambia.
+- Solo si no es la partida de ejemplo y todavia no hay ningun evento en el
+  historial. Desde el primer evento, el click hace lo mismo que antes.
+- Despues de cada intercambio, si el Arduino esta conectado, se le manda el
+  tablero completo (mensaje Tablero). Parametros_Iniciales.Celdas se actualiza.
+- Mientras se puede intercambiar, el click ya no alterna el ladron en la casilla
+  (era una funcion de prueba).
+Archivos: Pages/Partida/Layout_Partida.razor (HandleCellClick async,
+PuedeIntercambiarCasillas, ElegirParaIntercambiar, @ref="_hexGrid"),
+Pages/Partida/Panel_Tablero/HexGrid.razor (LimpiarSeleccion()).
 
 
 427a74b - 15/12/2026 14:46
