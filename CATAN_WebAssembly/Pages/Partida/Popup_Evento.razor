@@ -1,0 +1,135 @@
+@* CAMBIO (tablero): pop-up titilante cuando se juega una carta de desarrollo o termina la partida.
+   - Victoria: "¡VICTORIA!" en el color del jugador que gana. Queda hasta que se hace click.
+   - Carta de desarrollo: el nombre de la carta con un patron elegido al azar (arcoiris,
+     color al azar, dos colores que se alternan o neon). Se cierra solo a los 3 segundos.
+   Sale con los eventos que se muestran en el Replay y con los que se agregan jugando
+   (no al ir para atras ni al saltar en el historial). *@
+@using CATAN_WebAssembly.Services
+@inject HistorialService Historial_
+@inject Jugador_Class Jugador_
+@inject CatanBoardState BoardState
+@implements IDisposable
+
+@if (_visible)
+{
+    <div class="popup-fondo" @onclick="Cerrar">
+        <div class="popup-caja @(_victoria ? "popup-caja--victoria" : "")" style="@_estiloCaja">
+            <div class="popup-titulo @_clasePatron" style="@_estiloTitulo">@_titulo</div>
+            <div class="popup-sub">@_subtitulo</div>
+            <div class="popup-ayuda">click para cerrar</div>
+        </div>
+    </div>
+}
+
+@code {
+    private const int DuracionCartaMs = 3000;
+
+    private bool _visible;
+    private bool _victoria;
+    private string _titulo = "";
+    private string _subtitulo = "";
+    private string _clasePatron = "";
+    private string _estiloTitulo = "";
+    private string _estiloCaja = "";
+    private CancellationTokenSource? _cierre;
+
+    protected override void OnInitialized()
+    {
+        Historial_.OnEventoMostrado += AlMostrarEvento;    // Replay: avanzar en el historial
+        Historial_.OnEventoAgregado += AlAgregarEvento;    // partida en vivo
+    }
+
+    private void AlMostrarEvento(HistorialEvento e) => Mostrar(e);
+
+    private void AlAgregarEvento(HistorialEvento e)
+    {
+        if (!BoardState.Replay) Mostrar(e);                // en Replay salen al mostrarse
+    }
+
+    private void Mostrar(HistorialEvento e)
+    {
+        if (e.Tipo == TipoEvento.Victoria) MostrarVictoria(e);
+        else if (e.Tipo == TipoEvento.Jugar_Carta_Desarrollo) MostrarCarta(e);
+    }
+
+    private void MostrarVictoria(HistorialEvento e)
+    {
+        string color = Jugador_.ListaJugadores
+                           .FirstOrDefault(j => string.Equals(j.Nombre, e.Jugador, StringComparison.OrdinalIgnoreCase))
+                           ?.Color ?? "#FFD700";
+        _victoria = true;
+        _titulo = "¡VICTORIA!";
+        _subtitulo = $"Ganó {e.Jugador}";
+        _clasePatron = "patron-victoria";
+        _estiloTitulo = $"--c1: {color};";
+        _estiloCaja = $"--c1: {color};";
+        Abrir(cerrarSolo: false);
+    }
+
+    private void MostrarCarta(HistorialEvento e)
+    {
+        _victoria = false;
+        _titulo = e.Tipo_Carta_Desarrollo switch
+        {
+            TiposCartasDesarrollo.Caballero => "¡CABALLERO!",
+            TiposCartasDesarrollo.Punto_Victoria => "¡PUNTO DE VICTORIA!",
+            TiposCartasDesarrollo.Carreteras => "¡CARRETERAS!",
+            TiposCartasDesarrollo.Invento => "¡INVENTO!",
+            TiposCartasDesarrollo.Monopolio => "¡MONOPOLIO!",
+            _ => "¡CARTA DE DESARROLLO!"
+        };
+        _subtitulo = $"{e.Jugador} juega una carta de desarrollo";
+
+        // Patron y colores al azar
+        var r = Random.Shared;
+        string c1 = ColorAlAzar(r), c2 = ColorAlAzar(r);
+        _clasePatron = r.Next(4) switch
+        {
+            0 => "patron-arcoiris",
+            1 => "patron-color",
+            2 => "patron-alternar",
+            _ => "patron-neon"
+        };
+        _estiloTitulo = $"--c1: {c1}; --c2: {c2};";
+        _estiloCaja = $"--c1: {c1};";
+        Abrir(cerrarSolo: true);
+    }
+
+    private static string ColorAlAzar(Random r) => $"hsl({r.Next(360)}, 90%, 55%)";
+
+    private void Abrir(bool cerrarSolo)
+    {
+        _cierre?.Cancel();
+        _cierre = null;
+        _visible = true;
+        if (cerrarSolo)
+        {
+            var cts = new CancellationTokenSource();
+            _cierre = cts;
+            _ = CerrarDespues(cts.Token);
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CerrarDespues(CancellationToken token)
+    {
+        try { await Task.Delay(DuracionCartaMs, token); }
+        catch (TaskCanceledException) { return; }
+        _visible = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Cerrar()
+    {
+        _cierre?.Cancel();
+        _cierre = null;
+        _visible = false;
+    }
+
+    public void Dispose()
+    {
+        Historial_.OnEventoMostrado -= AlMostrarEvento;
+        Historial_.OnEventoAgregado -= AlAgregarEvento;
+        _cierre?.Cancel();
+    }
+}

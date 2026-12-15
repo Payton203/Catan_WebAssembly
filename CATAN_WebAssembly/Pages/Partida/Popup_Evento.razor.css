@@ -1,0 +1,114 @@
+/* CAMBIO (tablero): pop-up de cartas de desarrollo y de victoria */
+
+.popup-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+}
+
+.popup-caja {
+    min-width: min(560px, 90vw);
+    max-width: 90vw;
+    padding: 32px 48px 20px;
+    border-radius: 18px;
+    background: #1d1a17;
+    border: 3px solid var(--c1, #ffffff);
+    box-shadow: 0 0 32px var(--c1, #ffffff);
+    text-align: center;
+    animation: aparecer 0.25s ease-out;
+}
+
+.popup-caja--victoria {
+    border-width: 5px;
+    animation: aparecer 0.25s ease-out, latido-borde 0.8s ease-in-out infinite;
+}
+
+.popup-titulo {
+    font-size: clamp(2.2rem, 7vw, 4.5rem);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+}
+
+.popup-sub {
+    margin-top: 12px;
+    font-size: clamp(1rem, 2.6vw, 1.5rem);
+    color: #f4f1ec;
+}
+
+.popup-ayuda {
+    margin-top: 18px;
+    font-size: 0.8rem;
+    color: #9c948b;
+}
+
+/* --- Patrones (todos titilan) --- */
+
+/* Victoria: el color del jugador que gana, titilando */
+.patron-victoria {
+    color: var(--c1);
+    text-shadow: 0 0 18px var(--c1);
+    animation: titilar 0.6s steps(1, end) infinite;
+}
+
+/* Arcoiris que se mueve */
+.patron-arcoiris {
+    background: linear-gradient(90deg, #ff0000, #ff8a00, #ffe600, #00d26a, #00b3ff, #6b3cff, #ff00c8, #ff0000);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: correr-arcoiris 1.2s linear infinite, titilar 0.5s steps(1, end) infinite;
+}
+
+/* Un color al azar que titila */
+.patron-color {
+    color: var(--c1);
+    animation: titilar 0.45s steps(1, end) infinite;
+}
+
+/* Dos colores al azar que se alternan */
+.patron-alternar {
+    animation: alternar 0.5s steps(1, end) infinite;
+}
+
+/* Neon: un color al azar con un brillo que late */
+.patron-neon {
+    color: #ffffff;
+    animation: neon 0.7s ease-in-out infinite;
+}
+
+@keyframes titilar {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+}
+
+@keyframes correr-arcoiris {
+    from { background-position: 0% 50%; }
+    to { background-position: 100% 50%; }
+}
+
+@keyframes alternar {
+    0%, 100% { color: var(--c1); }
+    50% { color: var(--c2); }
+}
+
+@keyframes neon {
+    0%, 100% { text-shadow: 0 0 4px var(--c1), 0 0 12px var(--c1); opacity: 1; }
+    50% { text-shadow: 0 0 16px var(--c1), 0 0 40px var(--c1), 0 0 70px var(--c1); opacity: 0.55; }
+}
+
+@keyframes latido-borde {
+    0%, 100% { box-shadow: 0 0 20px var(--c1); }
+    50% { box-shadow: 0 0 60px var(--c1); }
+}
+
+@keyframes aparecer {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}

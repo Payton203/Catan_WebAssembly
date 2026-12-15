@@ -74,6 +74,8 @@ namespace CATAN_WebAssembly.Services
         public event Action<HistorialEvento>? OnEventoMostrado;
         // CAMBIO (tablero): avisa cuando se fue para atras, con los eventos que quedaron
         public event Action<List<HistorialEvento>>? OnHistorialReconstruido;
+        // CAMBIO (tablero): avisa cada evento nuevo que se agrega en la partida (para los pop-ups)
+        public event Action<HistorialEvento>? OnEventoAgregado;
         /// <summary>
         /// 
         /// </summary>
@@ -81,6 +83,7 @@ namespace CATAN_WebAssembly.Services
         public void AgregarEvento(HistorialEvento evento)
         {
             Historial.Add(evento);
+            OnEventoAgregado?.Invoke(evento);   // CAMBIO (tablero)
             OnAccion?.Invoke();
         }
         public void EliminarHistorial()
