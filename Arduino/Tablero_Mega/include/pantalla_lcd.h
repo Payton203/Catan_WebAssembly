@@ -12,7 +12,7 @@
 //
 // Este modulo guarda una copia de los 8 renglones y solo manda los que cambiaron.
 // Si el UNO no contesta (desconectado o todavia arrancando), los renglones quedan
-// pendientes y se reintentan solos.
+// pendientes y se reintentan con el siguiente mensaje de la pagina.
 // ============================================================================
 #include <Arduino.h>
 
@@ -21,7 +21,6 @@
 #define LARGO_RENGLON     31        // 32 bytes por mensaje I2C - 1 byte de renglon
 #define LCD_I2C_HZ        50000     // con pull-ups de 4.7k se puede subir a 100000
 #define LCD_TIMEOUT_US    25000     // si el bus se traba, Wire se destraba solo
-#define LCD_REINTENTO_MS  1000      // cada cuanto se reintenta si el UNO no contesta
 
 void inicializarLcd();                           // en setup(): arranca el I2C como maestro
 
@@ -37,12 +36,10 @@ void lcdMarcarTodoParaReenviar();
 
 // Manda ya todos los renglones pendientes. Usar SOLO cuando la pagina esta esperando
 // una respuesta (antes del "OK"), porque mientras dura no se lee el USB.
-// Si el UNO no contesta, no hace nada (lo reintenta lcdPaso()).
+// Si el UNO no contestaba, prueba con un renglon: si vuelve a contestar, manda todo.
+// (No se reintenta "en el aire" desde el loop: si el I2C se trabara justo cuando llega
+// un mensaje de la pagina, se perderian datos del USB.)
 void lcdEnviarPendientes();
-
-// Para el loop: manda como mucho UN renglon pendiente (unos 6 ms). Devuelve true si
-// uso el bus (para no hacer otra cosa larga en la misma vuelta).
-bool lcdPaso();
 
 bool lcdResponde();                              // el UNO contesto la ultima vez
 

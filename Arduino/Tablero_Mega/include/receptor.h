@@ -74,6 +74,7 @@
 #define PARPADEO_LADRON_MS   500     // el numero de la casilla del ladron titila con este periodo
 #define REFRESCO_PANTALLAS_MS 5000   // cada cuanto se reconfiguran los MAX7219 y se reescriben los numeros
 #define PRIMER_REFRESCO_MS    2000   // el primero, a los 2 s de arrancar
+#define LINEA_ABANDONADA_MS   500    // linea sin terminar y sin bytes nuevos: se descarta
 
 void inicializarReceptor();   // en setup(), despues de inicializar LEDs y pantallas
 void actualizarReceptor();    // en loop(): lee el USB y hace titilar el ladron

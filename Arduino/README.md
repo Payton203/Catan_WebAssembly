@@ -29,7 +29,7 @@ Los MAX7219 estaban antes en los pines 20, 21 y 22. Se movieron a 8, 9 y 10 porq
 6. `Dados: 3+5=8   Ladron: 12` (el ladrón con el Id de celda de la página).
 7. El comentario del evento, sin tildes (la fuente del UNO es ASCII) y recortado a 31 letras.
 
-El Mega actualiza la pantalla **antes** de contestar `OK`: así la página no manda el siguiente mensaje mientras se usa el I2C y no se pierden datos del USB. Si el UNO no contesta, los renglones se reintentan solos cada 1 s y, cuando vuelve, se reenvían todos.
+El Mega actualiza la pantalla **antes** de contestar `OK`: así la página no manda el siguiente mensaje mientras se usa el I2C y no se pierden datos del USB. Si el UNO no contesta, se vuelve a probar con el siguiente mensaje de la página y, cuando contesta, se reenvían todos los renglones.
 
 ## Mensajes que entiende el Mega
 

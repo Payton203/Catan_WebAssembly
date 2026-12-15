@@ -5,7 +5,6 @@
 static char          texto[RENGLONES_LCD][LARGO_RENGLON + 1];
 static uint8_t       pendientes = 0;          // 1 bit por renglon: falta mandarlo
 static bool          responde = true;
-static unsigned long ultimoIntento = 0;
 
 // Copia 'origen' en 'destino' (hasta 'largo' caracteres) pasando el UTF-8 a ASCII:
 // a e i o u n con tilde -> sin tilde, signos de apertura afuera, lo demas -> '?'.
@@ -63,7 +62,6 @@ void inicializarLcd() {
     for (uint8_t r = 0; r < RENGLONES_LCD; r++) texto[r][0] = '\0';
     pendientes = 0xFF;                     // la primera vez se mandan todos
     responde = true;
-    ultimoIntento = millis();
 }
 
 void lcdEscribir(uint8_t renglon, const char *nuevo) {
@@ -89,7 +87,6 @@ bool lcdResponde() { return responde; }
 static void mandarUno() {
     for (uint8_t r = 0; r < RENGLONES_LCD; r++) {
         if (!(pendientes & (1 << r))) continue;
-        ultimoIntento = millis();
         if (mandarRenglon(r)) {
             pendientes &= (uint8_t)~(1 << r);
             if (!responde) {
@@ -104,12 +101,8 @@ static void mandarUno() {
 }
 
 void lcdEnviarPendientes() {
+    // Si el UNO no contestaba, se prueba con un solo renglon: si ahora contesta, mandarUno()
+    // marca todos para reenviar y el while los manda; si no, se sigue sin pantalla.
+    if (pendientes && !responde) mandarUno();
     while (pendientes && responde) mandarUno();
-}
-
-bool lcdPaso() {
-    if (!pendientes) return false;
-    if (!responde && millis() - ultimoIntento < LCD_REINTENTO_MS) return false;
-    mandarUno();
-    return true;
 }

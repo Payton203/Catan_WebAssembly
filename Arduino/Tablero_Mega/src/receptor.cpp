@@ -29,6 +29,11 @@ static unsigned long ultimoParpadeo = 0;
 static uint8_t       pasoRefresco = REFRESCO_INACTIVO;
 static unsigned long ultimoRefresco = 0;
 
+// Ultimo byte recibido por el USB: una linea a medias que queda quieta mas de
+// LINEA_ABANDONADA_MS se descarta (es basura, por ejemplo del reinicio al conectar), si no
+// el Mega se quedaria esperando su '\n' y no haria el refresco de las pantallas.
+static unsigned long ultimoByte = 0;
+
 // ---------------------------------------------------------------------------
 // Campo del mensaje: "Tipo" o "tipo" (por si la pagina serializa en camelCase)
 // ---------------------------------------------------------------------------
@@ -306,6 +311,10 @@ static void reiniciarParpadeo() {
 
 static void redibujarTodo() {
     mostrarTablero();
+    // Antes de escribir los numeros se reconfiguran los MAX7219 (por si se reiniciaron por
+    // un bajon de tension al prender los LEDs). Son 5 registros: unos pocos milisegundos.
+    for (uint8_t p = 0; p < PASOS_RECONFIGURAR; p++) reconfigurarPantallas(p);
+    apagarVentanasSinUso();
     mostrarNumeros();
     mostrarPuentes();
     reiniciarParpadeo();
@@ -473,6 +482,13 @@ bool procesarLinea(char *texto) {
     while (*texto == ' ' || *texto == '\t') texto++;
     if (!*texto) return true;                       // linea vacia: no se contesta
 
+    // Si quedo basura pegada adelante del JSON (por ejemplo, del reinicio al conectar),
+    // se arranca desde la primera llave.
+    if (*texto != '{') {
+        char *llave = strchr(texto, '{');
+        if (llave) texto = llave;
+    }
+
     // Atajo para el monitor serie: escribir "generar" (o "g") arma otro tablero al azar
     if (strcasecmp_P(texto, PSTR("generar")) == 0 || strcasecmp_P(texto, PSTR("g")) == 0)
         return generar();
@@ -516,13 +532,17 @@ void inicializarReceptor() {
     pasoRefresco = REFRESCO_INACTIVO;
     ultimoRefresco = millis() - (REFRESCO_PANTALLAS_MS - PRIMER_REFRESCO_MS);  // primero a los 2 s
     actualizarLcd();            // primera pantalla (si el UNO todavia no arranco, se reintenta sola)
+    Serial.println();           // por si al reiniciar salio basura: asi LISTO queda en su propia linea
     Serial.println(F("LISTO"));
 }
 
 void actualizarReceptor() {
     while (Serial.available() > 0) {
         char c = (char)Serial.read();
+        ultimoByte = millis();
         if (c == '\r') continue;
+        // La pagina manda solo ASCII (las tildes van como \u00f3): cualquier otro byte es basura
+        if (c != '\n' && ((uint8_t)c < 0x20 || (uint8_t)c >= 0x7F)) continue;
         if (c == '\n') {
             if (desbordada) {
                 error(F("linea demasiado larga"));
@@ -538,16 +558,17 @@ void actualizarReceptor() {
         else desbordada = true;
     }
 
+    // Linea a medias abandonada: se descarta
+    if (largo > 0 && millis() - ultimoByte >= LINEA_ABANDONADA_MS) {
+        largo = 0;
+        desbordada = false;
+    }
+
     // Reconfiguracion de los MAX7219: un paso por cada vuelta del loop, y solo cuando no
     // esta llegando un mensaje (para no perder datos del USB).
-    // Pantalla LCD: si quedo algun renglon sin mandar (el UNO no contestaba), uno por vuelta.
-    // Si se uso el I2C en esta vuelta, no se hace el paso de los MAX7219 (de a una cosa).
-    bool ocupado = false;
-    if (largo == 0 && Serial.available() == 0) ocupado = lcdPaso();
-
     if (pasoRefresco == REFRESCO_INACTIVO) {
         if (millis() - ultimoRefresco >= REFRESCO_PANTALLAS_MS) pasoRefresco = 0;
-    } else if (!ocupado && largo == 0 && Serial.available() == 0) {
+    } else if (largo == 0 && Serial.available() == 0) {
         if (pasoRefresco < PASOS_RECONFIGURAR) {
             reconfigurarPantallas(pasoRefresco);                 // registros de control
         } else if (pasoRefresco < PASOS_RECONFIGURAR + NUM_CASILLAS) {

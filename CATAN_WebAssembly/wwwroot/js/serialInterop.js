@@ -30,6 +30,17 @@ export async function requestAndOpen(baudRate, dotNetRef) {
     keepReading = true;
     lineBuffer = "";
     readLoop(dotNetRef); // sin await: corre en paralelo, en segundo plano
+
+    // CAMBIO (tablero): reinicia el Arduino (bajando y subiendo DTR, como hace el monitor
+    // serie). Asi siempre arranca de cero y manda "LISTO", aunque el sistema no lo haya
+    // reiniciado solo al abrir el puerto.
+    try {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await new Promise(r => setTimeout(r, 100));
+        await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+    } catch (err) {
+        console.warn("Tablero: no se pudo reiniciar el Arduino con DTR", err);
+    }
     return true;
 }
 

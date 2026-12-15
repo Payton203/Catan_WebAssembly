@@ -210,9 +210,11 @@ public class ArduinoSerialService(IJSRuntime js) : IAsyncDisposable
     [JSInvokable]
     public Task OnSerialLineReceived(string json)
     {
-        // CAMBIO (tablero): las respuestas del Arduino no son eventos, no se pasan al receptor
-        string linea = json.Trim();
-        if (linea == "LISTO") { _listo?.TrySetResult(true); return Task.CompletedTask; }
+        // CAMBIO (tablero): las respuestas del Arduino no son eventos, no se pasan al receptor.
+        // Al reiniciarse, el Arduino puede mandar algun byte de basura pegado a la linea:
+        // se sacan los caracteres que no son ASCII visibles antes de comparar.
+        string linea = new string(json.Where(ch => ch >= ' ' && ch < (char)127).ToArray()).Trim();
+        if (linea.EndsWith("LISTO")) { _listo?.TrySetResult(true); return Task.CompletedTask; }
         if (linea.StartsWith("OK") || linea.StartsWith("ERROR"))
         {
             _respuesta?.TrySetResult(linea);
